@@ -141,14 +141,14 @@ sign('PICKLEBALL',22.58,4.42,-3,10,1.9,PI/2,'#145452','#b3ffe1')
 // Driving range
 flush();panel([0,102,-389],[798,0,0],[0,-263,0]);flush(white,5);
 for(let i=0;i<29;i++)floor(12,-25.95-i*10,200,10.03,-.28,i%2?0x45945d:0x3d8958)
-const goals=[[-1,38,5,0xff6555],[19,58,7,0xffcc49],[-10,85,9,0x4ec5ff],[12,110,10,0xff7155],[40,135,11,0xe3acff],[-26,165,13,0xfab523],[12,197,15,0x74efff],[46,230,16,0xff7457],[0,265,17,0xffcc49]];
+const goals=[[-1,38,5,0xff6555],[21,58,7,0xffcc49],[-10,85,9,0x4ec5ff],[12,110,10,0xff7155],[50,135,11,0xe3acff],[-17,165,13,0xfab523],[-6,197,15,0x74efff],[29,230,16,0xff7457],[59,248,17,0xffcc49]];
 for(let [x,d,r,c] of goals){let z=-20-d;for(let i=0;i<5;i++)disk(x,-.22+i*.038,z,r*(1-i*.2),i%2?ice:c);rod([x,0,z],[x,2+r*.33,z],.07,W);box(x+r*.135,2+r*.27,z,r*.27,r*.14,.12,c)}
 for(let s of [-1,1])for(let i=0;i<11;i++){let x=12+68*s,z=-24-i*27;rod([x,0,z],[x,28,z],.39,metal);if(i<10)rod([x,28,z],[x,28,z-27],.12,navy)}
-for(let k=0;k<3;k++){let z=-340+60*k;for(let i=-11;i<=11;i++){let x=i*45,h=25+(2-k)*17+rand()*47;
-h*=.68;let b=[x,h,z],a=[x-85,-1,z+10],c=[x+65,-1,z+10],d=[x+14,-1,z+36];tri(a,b,d,[0x7683a5,0x516185,0x2a5971][k]);tri(b,c,d,[0x997f94,0x707798,0x4f796f][k]);if(k<1)tri(b,add(b,sub(a,b),.23),add(b,sub(d,b),.3),ice)}}
-for(let i=0;i<150;i++){let x=rand()*154-65,z=-218-rand()*30;rod([x,0,z],[x,5+rand()*16,z],2+rand()*3,0x1d5946,6,0)}
+for(let k=0;k<3;k++){let z=-383+18*k;for(let i=-11;i<=11;i++){let x=i*45,h=25+(2-k)*17+rand()*47;
+h*=.93;let b=[x,h,z],a=[x-85,-1,z+10],c=[x+65,-1,z+10],d=[x+14,-1,z+36];tri(a,b,d,[0x7683a5,0x516185,0x2a5971][k]);tri(b,c,d,[0x997f94,0x707798,0x4f796f][k]);if(k<1)tri(b,add(b,sub(a,b),.23),add(b,sub(d,b),.3),ice)}}
+for(let i=0;i<150;i++){let x=rand()*154-65,z=-309-rand()*18;rod([x,0,z],[x,5+rand()*16,z],2+rand()*3,0x1d5946,6,0)}
 for(let [x,d,r,c] of goals){
-let z=-20-d;sign(Math.round(d*1.09361)+' YD',x,3.1+r*.4,z,2.7+d*.047,.78+d*.011,0,'#142f44','#ffffff')}
+let z=-20-d;sign(Math.round(d*1.09361)+' YD',x,3.1+r*.4+(d>=165?(d===230?d*.084:d*.044):0),z,2.2+d*.052,.7+d*.013,0,'#142f44','#ffffff')}
 for(let j=0;j<3;j++){let x=6+j*6;floor(x,-19,5.94,3.96,.01,0x1c4441);floor(x,-19.55,3.4,2.65,.025,0x2b8161);floor(x,-19.88,.055,1.48,.035,W);
 box(x-2.77,.51,-18.94,.24,1.02,3.65,navy);box(x-2.77,1.04,-18.94,.26,.06,3.65,blue);block(x-2.77,-18.94,.24,3.65);
 box(x-2,.61,-19.15,.72,1.22,.65,metal);block(x-2,-19.15,.72,.65);box(x-2,1.53,-19.15,1.1,.73,.11,black);sign('0'+(j+1),x-2,1.52,-19.08,.97,.61);
@@ -183,7 +183,7 @@ baking=false;
 const spots=[
  ['Free roam',-9,-5,.64,.072],
  ['Basketball',-4,-8.54,0,.24],
- ['Driving range',12,-18.25,0,-.17],
+ ['Driving range',12,-17.66,0,-.205],
  ['Ping pong',16,14.19,0,-.435],
  ['Pool',9,14.99,0,-.53],
  ['Darts',4.8,17.91,PI,.02075],
@@ -208,7 +208,7 @@ function enter(m,local=false){
  $('action').textContent=m===6?'Press':'Hold';
  $('loc').textContent=s[0];$('stats').hidden=!m;
 }
-function option(){if(mode===3||mode===7){level=(level+1)%3;resetRound();say(level+' bot • New match')}if(mode===4)rackBalls();if(mode===5){darts=[];dartScore=0;shots=0}if(mode===6)reps=0}
+function option(){if(mode===3||mode===7){level=(level+1)%3;resetRound();say(levels[level]+' bot • New match')}if(mode===4)rackBalls();if(mode===5){darts=[];dartScore=0;shots=0}if(mode===6)reps=0}
 function toggle(){menu=!menu;selected=mode;held=false;charge=0;$('menu').hidden=!menu||!!session;$('heading').textContent='Choose a station';$('help').textContent='Select a game to jump in, or walk up to equipment and press E. Use M for this menu and Esc to leave a game.'}
 function nearby(){if(px>2.6&&pz< -16.6)return 2;if(abs(px+4)<8.6&&abs(pz)<15)return 1;if(abs(px-12)<4.85&&abs(pz+3)<8.4)return 7;if(abs(px+18)<3&&abs(pz)<3.5)return 6;if(abs(px-4.8)<2.2&&pz>16.1)return 5;for(let i of [3,4])if(abs(px-spots[i][1])<2.5&&abs(pz-spots[i][2]+2)<3.4)return i;return 0}
 function move(dx,dz){let ok=(x,z)=>abs(x)<22.22&&abs(z)<20.5&&!blocks.some(([u,v,w,h])=>abs(x-u)<w&&abs(z-v)<h);if(ok(px+dx,pz))px+=dx;if(ok(px,pz+dz))pz+=dz}
@@ -216,14 +216,15 @@ function predict(){
 let v=13+49*charge,vy=v*.34;
 return Math.round(v*.94*(vy+sqrt(vy*vy+4.709))/9.81*1.09361)
 }
+function count(n,unit){return n+' '+unit+(n===1?'':'s')}
 function status(){
  switch(mode){
  case 1:return points+' / '+tries+' made   ·   '+Math.round(100*points/max(1,tries))+'%';
  case 2:return held?'Projected '+predict()+' yd   •   '+Math.round(charge*100)+'% power':'Carry '+carry+' yd    •    Best '+best+' yd    •    '+rangeScore+' pts';
  case 3:case 7:return 'You  '+round.me+'    –    '+round.bot+'  '+levels[level]+' bot   ·   Rally '+round.streak;
- case 4:return pots+' / 15 sunk    •    '+strokes+' shots';
- case 5:return dartScore+' points    •    '+shots+' darts';
- case 6:return reps+' reps    •    '+Math.floor(reps/10)+' sets';
+ case 4:return pots+' / 15 sunk    •    '+count(strokes,'shot');
+ case 5:return count(dartScore,'point')+'    •    '+count(shots,'dart');
+ case 6:return count(reps,'rep')+'    •    '+count(Math.floor(reps/10),'set');
  default:return near?spots[near][0]:'Free roam'
  }}
 function guide(){let vr=!!session,btn=vr?'trigger':touch?'tap':'click',press=vr?'Hold trigger':touch?'Hold button':'Hold click';
@@ -262,7 +263,7 @@ if(old[1]>=3.05&&y<3.05&&!f.scored){let r=hypot(x+4,z-rim);
 }else if(mode===2){
  if(!trail.length||hypot(...sub(f.o,trail[trail.length-1]))>1.1)trail.push(f.o);
  carry=Math.round(hypot(x-bay,z+20)*1.09361);
- if(y<-.12){let pts=0;for(let [u,d,r] of goals){let q=hypot(x-u,z+20+d)/r;if(q<=1)pts=max(pts,10*(5-Math.floor(q*5)))}rangeScore+=pts;best=max(best,carry);say(carry+' yd carry   •   '+(pts?'Target +'+pts:'Off target')+'   •   '+Math.round(abs(x-bay)*1.094)+' yd '+(x>=bay?'right':'left'),5);beep(pts?850:260,.3);flight=null}
+ if(y<-.12){let pts=0;for(let [u,d,r] of goals){let q=hypot(x-u,z+20+d)/r;if(q<=1)pts=max(pts,10*(5-Math.floor(q*5)))}rangeScore+=pts;best=max(best,carry);say(carry+' yd carry   •   '+(pts?'Target +'+pts:'Off target')+'   •   '+(abs(x-bay)<.457?'On line':Math.round(abs(x-bay)*1.094)+' yd '+(x>=bay?'right':'left')),5);beep(pts?850:260,.3);flight=null}
 }else if(mode===5&&f.age>=.32){let a=f.end,n=scoreDart(a);shots++;dartScore+=n;darts.push(a);say((n===50?'Bullseye! ':n?'Hit ':'Miss ')+'+'+n+(darts.length===3?'   •   Round '+darts.reduce((s,d)=>s+scoreDart(d),0):''));flight=null;beep(300);buzz()}
 }
 const pcols=[0xfffbef,0xf8ca25,0x2364e6,0xff4534,0x8744ba,0xf58920,0x26b879,0x9d1b33,0x111927];
@@ -335,13 +336,14 @@ function props(){
  flush();
  if(session)hud()
 }
+const hudCanvas=paint(1024,256,()=>{});
 function hud(){
  let lines=menu?['STATIONS    /    '+(selected+1)+' of 8',spots[selected][0],'A next    •    Trigger select    •    B close']:[status(),ttl>0?info:guide(),mode?'B stations   •   X leave'+([3,7,4,5,6].includes(mode)?'   •   A '+([3,7].includes(mode)?'difficulty':'reset'):''):'B stations    •    Trigger near equipment'];
- let id=lines.join('/')+Math.round(charge*80)+held;if(id!==lastUI){lastUI=id;vrUI=tex(paint(1024,256,(a,w,h)=>{
+ let id=lines.join('/')+Math.round(charge*80)+held;if(id!==lastUI){lastUI=id;let a=hudCanvas.getContext('2d'),w=1024,h=256;
  a.fillStyle='#0b1f37';a.fillRect(0,0,w,h);a.textAlign='center';
  lines.forEach((s,i)=>{a.fillStyle=i===1?'white':'#9edfff';a.font='bold '+(i===1&&menu?66:i===2?32:41)+'px Arial';a.fillText(s,512,56+i*76,974)});
  if(held&&mode!==6){a.fillStyle='#53748a';a.fillRect(100,149,824,16);a.fillStyle='#a1e4ff';a.fillRect(100,149,824*charge,16);if(mode===1){a.fillStyle='#99ed55';a.fillRect(570,148,99,18)}}
- }),vrUI)}
+ vrUI=tex(hudCanvas,vrUI)}
  let p=add(add(head,look,1.23),vertical,menu?0:.565);panel(p,mul(right,1.27),mul(vertical,-.3175));flush(vrUI,4)
 }
 function htmlUI(){
@@ -423,7 +425,7 @@ function xr(t,frame){
 $('enter').onclick=async()=>{
  if(session){session.end();return}
  try{
- if(!navigator.xr)throw Error('WebXR unavailable');
+ if(!navigator.xr)throw Error('WebXR unavailable');beep(400,.06,.01);
  let s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
  session=s;s.addEventListener('end',()=>{session=null;hand=left=hmd=null;vrButtons={};inputs={};menu=false;let i=mode;enter(i);requestAnimationFrame(desktop)});
  if(G.makeXRCompatible)await G.makeXRCompatible();
