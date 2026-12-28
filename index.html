@@ -23,7 +23,7 @@ button,#menu{pointer-events:auto}button,kbd,#controls,#stats,#msg,#action{backgr
 <button id="enter"><svg viewBox="0 0 24 24"><path d="M5 5h14q3 0 3 3v8q0 3-3 3h-2q-1 0-3-3t-4 0q-2 3-3 3H5q-3 0-3-3V8q0-3 3-3z"/><circle cx="7" cy="11" r="1.6"/><circle cx="17" cy="11" r="1.6"/></svg>Enter VR</button></nav></header>
 <div id="stats" hidden></div><div id="ret"></div><div id="touch" hidden><i></i></div>
 <footer><div id="msg" hidden></div><div id="power" hidden><div id="zone"></div><div id="bar"></div></div><div class="row"><button id="level" hidden></button><button id="play" hidden></button><button id="action" hidden>Play</button></div><div id="controls"></div></footer>
-<div id="menu" hidden><article><div class="row"><h2 id="heading">Choose a station</h2><button id="close" aria-label="Close">×</button></div><div id="spots"></div><p id="help"></p><p><b>Quest controls</b> · Left stick to walk, right stick to turn. B opens stations. A cycles options. Use the right trigger to play and X to leave a game.</p><p>Play stationary with clear space. Small motions are enough.</p></article></div>
+<div id="menu" hidden><article><div class="row"><h2 id="heading">Choose a station</h2><button id="close" aria-label="Close">×</button></div><div id="spots"></div><button id="vrside" style="width:100%">VR hand · Right</button><p id="help"></p><p><b>Quest controls</b> · Left stick to walk, right stick to turn. B opens stations. A cycles options. Swing in golf and ping pong. Lift and flick to shoot hoops. Y swaps hands. X leaves a game.</p><p>Use short motions with clear space. With bare hands, pinch your free hand to browse, then pinch your playing hand to select.</p></article></div>
 <div id="room" hidden role="dialog" aria-modal="true" aria-labelledby="duoTitle">
 <article>
 <div class="row"><h2 id="duoTitle">Play together</h2><button id="hideRoom" aria-label="Close multiplayer">×</button></div>
@@ -306,11 +306,11 @@ function startMatch(){
  let state={m:mode,id:++roundNo,v:other.v,s:[0,0],n:[0,0],best:[0,0],turn:(series[0]+series[1])%2,end:false,w:-1,series:series.slice(),rematch:[false,false]};
  send({type:'start',state});applyStart(state)
 }
-function applyStart(s){
+function applyStart(s){clearStroke();
  match=s;series=s.series.slice();resetStats();pending=false;rackBalls();resetRound();ttl=0;beep(540,.12);
  say(rules(),2.2)
 }
-function rules(){return ['','First to 5 baskets','5 drives each • Target points, then longest carry','First to 7 • Move sideways to return','Alternate shots • Most balls wins','9 darts each • Highest total wins','First to 10 reps','First to 7 • Move sideways to return'][mode]}
+function rules(){return ['','First to 5 baskets','5 drives each • Target points, then longest carry','First to 7 • Return after the bounce','Alternate shots • Most balls wins','9 darts each • Highest total wins','First to 10 reps','First to 7 • Move sideways to return'][mode]}
 function finish(w){
  if(match.end)return;match.end=true;match.w=w;if(w!==-1)series[w]++;
  match.series=series.slice();beep(w===0?840:260,.35);held=false;charge=0
@@ -328,7 +328,8 @@ function decide(d,i){
  let s=match;
  if(s.end){if(d.act==='again'){s.rematch[i]=true;if(s.rematch.every(Boolean))return startMatch();syncMatch()}return}
  if(d.act==='serve'&&(mode===3||mode===7)&&!round.going&&s.turn===i){
- serve();round.dir=i?1:-1;round.from=i?other.pad||0:teamPad;round.to=cl(-round.from*.7,-2.6,2.6);round.x=round.from;s.play=true
+ if(mode===3&&(i?other.motion:session))return;
+ serve();round.arc=++seq;round.z0=i?-1.49:1.49;round.y0=1.065;round.grace=0;round.duration=1.16;round.dir=i?1:-1;round.from=i?other.pad||0:teamPad;round.to=cl(-round.from*.7,-2.6,2.6);round.x=round.from;s.play=true
  }else if(d.act==='cue'&&mode===4&&!rolling&&s.turn===i){
  s.before=pots;cueAngle=d.angle;strike(cl(d.value));s.play=true
  }else if(d.act==='result'&&[1,2,5,6].includes(mode)){
@@ -353,12 +354,15 @@ function receive(d){
  }
  if(d.type==='pose'&&other&&d.v===other.v&&valid3(d.p)&&valid3(d.f)){
  other.p=d.p;other.f=d.f;other.l=valid3(d.l)?d.l:null;other.r=valid3(d.r)?d.r:null;
+ other.motion=d.motion===true;
+ other.tool=other.motion&&d.tool&&valid3(d.tool.p)&&valid3(d.tool.end)&&valid3(d.tool.n)?{p:d.tool.p,end:d.tool.end,n:d.tool.n}:null;
  other.ball=valid3(d.ball)?d.ball:null;other.lift=Number.isFinite(d.lift)?cl(d.lift):0;
  other.pad=Number.isFinite(d.pad)?cl(d.pad,-3.2,3.2):0;
  if(Number.isFinite(d.angle))remoteAim=d.angle;
  return}
  if(seat&&d.type==='start'&&validState(d.state)){applyStart(d.state);return}
  if(!linked())return;
+ if(!seat&&d.type==='swing'&&other?.motion)acceptStroke(d,1);
  if(!seat&&d.type==='act')decide(d,1);
  if(seat&&d.type==='score'&&validState(d.state)&&d.state.id===match.id){
  let old=match;match=d.state;series=match.series.slice();pending=false;
@@ -379,7 +383,7 @@ function receive(d){
 function sendPose(){
  if(!paired||!forward||wire?.dataChannel?.bufferedAmount>32000)return;
  let p=session?head:[px,1.68,pz];if(!p)return;
- send({type:'pose',v:visit,p,f:forward,l:left,r:hand,ball:flight?.o,lift,pad:teamPad,angle:cueAngle});
+ send({type:'pose',v:visit,p,f:forward,l:left,r:hand,ball:flight?.o,motion:vrSport(),tool:vrSport()&&tool&&(!flight||mode!==1)?{p:tool.p,end:tool.end,n:tool.n}:null,lift,pad:teamPad,angle:cueAngle});
  if(!seat&&linked()){
  if(mode===3||mode===7)send({type:'frame',id:match.id,r:round});
  if(mode===4)send({type:'frame',id:match.id,b:balls.map(b=>[b.x,b.z,+!!b.out]),play:rolling})
@@ -404,6 +408,7 @@ function avatar(){
  let e=add(mul(add(a,h),.5),up,-.115);
  ball(a,.079,tint,8);rod(a,e,.062,tint,8);rod(e,h,.045,navy,8);ball(h,.074,tint,8)
  }
+ if(other.tool&&(other.m===1||other.m===2||other.m===3&&mode!==3))drawTool(other.tool,other.m,tint);
  if(other.ball&&[1,2,5].includes(other.m))ball(other.ball,other.m===1?.12:other.m===2?max(.065,hypot(...sub(other.ball,p))*.004):.026,tint,10);
 }
 function duelStatus(){
@@ -464,6 +469,219 @@ function mobileJoinHint(){return paired&&!mode?otherLabel()+' • '+spots[other?
 function beep(f=480,len=.09,g=.045,end=f*.53){try{tone??=new AudioContext();if(tone.state==='suspended')tone.resume();let a=tone.createOscillator(),b=tone.createGain(),t=tone.currentTime;a.type='sine';a.frequency.setValueAtTime(f,t);a.frequency.exponentialRampToValueAtTime(end,t+len);b.gain.setValueAtTime(g,t);b.gain.exponentialRampToValueAtTime(.0001,t+len);a.connect(b).connect(tone.destination);a.start();a.stop(t+len)}catch{}}
 function buzz(v=.4){try{activeHand?.gamepad.hapticActuators[0].pulse(v,55)}catch{}}
 function say(s,t=2.5){info=s;ttl=t}
+// Samples are in real tracking space before locomotion. A snap turn is never a swing.
+let shaftLength=null,dominant='right',tool=null,history=[],oldTool=null,arm=false,peak=null,pinches={},jointMode=false,strokeTime=0,gripWas=false,previousT=0,actionDelay=0,hitToken='',seq=0;
+const vrSport=()=>!!session&&mode>=1&&mode<=3;
+const activeSport=()=>!menu&&(!paired||linked()&&!match.end)&&!(mode===2&&paired&&match.n[seat]>=5);
+const targetBall=()=>[bay,.109,-20];
+function clearStroke(){tool=oldTool=peak=null;history=[];arm=gripWas=false;previousT=0;hitToken='';actionDelay=.18}
+function stance(){shaftLength=null;
+ clearStroke();if(!session)return;
+ if(mode===2){let side=dominant==='right'?1:-1;px=bay-.76*side;pz=-20;yaw=side*PI/2}
+ if(mode===3){px=16;pz=12+(seat?-2.04:2.04);yaw=seat?PI:0}
+}
+function switchSide(){
+ if(!vrSport()||flight)return;
+ dominant=dominant==='right'?'left':'right';updateSide();
+ if(mode===2){stance();if(hmd)align()}else clearStroke();
+ say((dominant==='right'?'Right':'Left')+' hand',1.3)
+}
+function getPose(frame,source){
+ if(!source)return null;
+ if(source.hand&&frame.getJointPose){
+  const joint=name=>{let j=source.hand.get(name);if(!j)return;let p=frame.getJointPose(j,ref);return p&&v3(p.transform.matrix,12)};
+  let wrist=joint('wrist'),mid=joint('middle-finger-metacarpal'),knuckle=joint('middle-finger-phalanx-proximal'),thumb=joint('thumb-tip'),tip=joint('index-finger-tip'),index=joint('index-finger-phalanx-proximal'),pink=joint('pinky-finger-phalanx-proximal');
+  if(!wrist||!knuckle||!thumb||!tip)return null;
+  let dir=unit(sub(knuckle,wrist)),p=mul(add(mid||wrist,knuckle),.5);
+  let dist=hypot(...sub(thumb,tip));
+  return {p,dir,normal:index&&pink?unit(cross(dir,sub(index,pink))):[0,0,-1],grip:dist<(pinches[source.handedness]?.041:.026),bare:true}
+ }
+ let g=source.gripSpace&&frame.getPose(source.gripSpace,ref),a=frame.getPose(source.targetRaySpace,ref);
+ if(!g&&!a)return null;
+ let m=(g||a).transform.matrix,rayM=(a||g).transform.matrix;
+ return {p:v3(m,12),dir:mul(v3(rayM,8),-1),normal:v3(m,0),grip:!!source.gamepad?.buttons[1]?.pressed,bare:false}
+}
+function makeTool(pose){
+ let p=add([px,0,pz],rotate(sub(pose.p,origin))),dir=rotate(pose.dir),n=rotate(pose.normal);
+ let end=p;
+ if(mode===1)end=add(add(p,up,.103),dir,.052);
+ if(mode===2){
+  // Fit the club to the player's height, then keep a fixed length through the swing.
+  let length=shaftLength??=cl(head[1]*.64,.82,1.22);
+  end=add(p,dir,length)
+ }
+ if(mode===3){
+  let face=mul(Z,seat?1:-1);
+  let axis=unit(add(dir,up,.72));
+  end=add(p,axis,.157);
+  n=pose.bare?mul(n,dot(n,face)<0?-1:1):add(mul(X,dir[0]),up,dir[1]);
+  n=unit(add(face,n,.58))
+ }
+ return {p,end,n,grip:pose.grip,local:sub(end,[px,0,pz]),bare:pose.bare}
+}
+function drawTool(t,m,c){
+ if(!t)return;
+ let a=t.p,b=t.end;
+ if(m===1){ball(b,.119,0xed722a,14,true);return}
+ if(m===2){
+  rod(a,b,.012,silver,8,.008);rod(a,add(a,sub(b,a),.23),.021,black);
+  rod(add(b,X,-.087),add(b,X,.087),.058,navy,10);
+  rod(add(b,X,-.079),add(b,X,.079),.059,c,8);
+  rod(add(add(b,X,-.065),Z,-.05),add(add(b,X,.065),Z,-.05),.012,ice,6);return
+ }
+ rod(add(a,sub(a,b),.28),b,.024,0xc07a42);
+ let n=unit(t.n);
+ rod(add(b,n,-.014),add(b,n,.014),.115,0xf7dbaf,24);
+ rod(add(b,n,.014),add(b,n,.02),.111,c,24);
+ rod(add(b,n,-.014),add(b,n,-.02),.111,0x29334a,24)
+}
+function closest(a,b,p){
+ let d=sub(b,a),t=cl(dot(sub(p,a),d)/max(.000001,dot(d,d)));return add(a,d,t)
+}
+function hoopRelease(v){
+ let speed=hypot(...v),p=tool.end,goal=[-4,3.05,rim],flat=[v[0],0,v[2]],toward=unit([goal[0]-p[0],0,goal[2]-p[2]]);
+ if(speed<.76||v[1]<.24||dot(flat,toward)<.22)return false;
+ let distance=hypot(goal[0]-p[0],goal[2]-p[2]),h=hypot(...flat),height=goal[1]-p[1];
+ // A short wrist motion supplies a regulation-distance throw with mild aim assistance.
+ let launch=cl(.89+.38*(atan2(v[1],h)-.79),.64,1.28);
+ let t=max(.64,sqrt(2*max(.5,distance*Math.tan(launch)-height)/9.81));
+ let required=distance/t,ratio=speed/(1.18+distance*.25);
+ let power=cl(1+(ratio-1)*.31,.58,1.4);
+ let alignment=dot(unit(flat),toward);
+ let aim=unit(add(unit(flat),toward,alignment>.95?2.15:.23));
+ let velocity=add(mul(aim,required*power),up,(height/t+4.905*t)*(.82+.18*power));
+ flight={o:p.slice(),v:velocity,age:0,scored:false};tries++;buzz();beep(178);
+ arm=false;peak=null;history=[];return true
+}
+function basketballStroke(v,dt){
+ if(flight){arm=false;peak=null;return}
+ if(tool.p[1]<head[1]-.18||tool.grip)arm=true;
+ if(!arm)return;
+ let toward=unit([-4-tool.end[0],0,rim-tool.end[2]]);
+ if(v[1]>.34&&dot(v,toward)>.24&&hypot(...v)>.8&&tool.p[1]>head[1]-.45){
+  if(!peak||hypot(...v)>=.985*hypot(...peak.v))peak={v,age:0}
+ }
+ if(!peak)return;peak.age+=dt;
+ let releasing=gripWas&&!tool.grip,follow=!tool.grip&&tool.p[1]>head[1]-.21&&(hypot(...v)<hypot(...peak.v)*.8||peak.age>.074);
+ if(releasing||follow){hoopRelease(peak.v);peak=null}
+ else if(peak.age>.165)peak=null
+}
+function golfStroke(v){
+ if(flight)return;
+ let b=targetBall(),hit=closest(oldTool.end,tool.end,b);
+ if(tool.end[2]>b[2]+.15)arm=true;
+ if(!arm||-v[2]<.47||hypot(...sub(hit,b))>.168)return;
+ let a=cl(atan2(v[0],-v[2])*.58+(b[0]-hit[0])*.8,-.68,.68);
+ let speed=cl(5+Math.pow(max(0,-v[2]),.86)*11.8,7,62),elev=cl(.345+.11*atan2(v[1],-v[2]),.22,.52);
+ flight={o:b,v:[sin(a)*speed*cos(elev),speed*sin(elev),-cos(a)*speed*cos(elev)],age:0};
+ trail=[];carry=0;arm=false;buzz(.78);beep(1300,.12,.08,140)
+}
+function sampleMotion(t,pose){
+ if(!vrSport()||!pose||menu){if(tool)clearStroke();return}
+ let dt=(t-previousT)/1000;previousT=t;
+ oldTool=tool;tool=makeTool(pose);
+ if(!oldTool||dt<=0||dt>.09||oldTool.bare!==tool.bare||hypot(...sub(tool.local,oldTool.local))>dt*24+.045){
+  history=[];peak=null;arm=false;actionDelay=.12;gripWas=tool.grip;return
+ }
+ history.push({p:tool.local,t});while(history.length>2&&t-history[0].t>(mode===1?78:43))history.shift();
+ let first=history[0],v=mul(sub(tool.local,first.p),1000/max(1,t-first.t));actionDelay-=dt;
+ if(actionDelay<=0&&activeSport()&&history.length>=2){
+  if(mode===1)basketballStroke(v,dt);
+  if(mode===2)golfStroke(v);
+  if(mode===3)pingStroke(v)
+ }
+ gripWas=tool.grip
+}
+function motionHelp(){
+ if(!tool)return 'Show your '+dominant+' hand or controller';
+ if(mode===1)return flight?'Lower your hand for the next ball':'Lift and flick toward the rim • Release grip or follow through';
+ if(mode===2)return flight?'Look '+(dominant==='right'?'left':'right')+' to follow the ball':'Look down • Short backswing, sweep toward the flags';
+ if(!paired&&round.done)return 'Trigger or pinch for a rematch';
+ if(!round.going)return paired&&match.turn!==seat?otherLabel()+' serves next':'Swing through the yellow ball to serve';
+ return 'Swing forward after the bounce • Angle your return'
+}
+
+
+// One flight model for the solo table, host and guest. Positive Z travels to blue.
+function pingPos(r){
+ if(!r.going)return [16,1.065,12+(paired&&match?.turn?-1:1)*1.49];
+ let t=cl(r.t),bounce=.695,f=t<bounce?t/bounce:(t-bounce)/(1-bounce);
+ let y=.795+(t<bounce?(1-f)*((r.y0||1.065)-.795)+1.47*f*(1-f):.285*f+.49*f*(1-f));
+ return [16+r.x,y,12+(r.z0??(-1.49*r.dir))*(1-t)+1.54*r.dir*t]
+}
+function pingStroke(v){
+ let r=round;if(!r||r.done||pending)return;
+ let side=seat?-1:1;
+ if(r.going?(r.dir!==side||r.t<.695):(paired&&match.turn!==seat))return;
+ let id=[r.arc||0,r.going,r.streak].join(':');if(hitToken===id)return;
+ let b=pingPos(r),c=closest(oldTool.end,tool.end,b),delta=sub(b,c);
+ let speed=-side*v[2];
+ if(speed<.19||hypot(...delta)>.205||abs(dot(delta,tool.n))>.125)return;
+ let x=cl((b[0]-c[0])*1.92+v[0]*.225+tool.n[0]*.69-(b[0]-16)*.36,-.69,.69);
+ let duration=cl(1.36-speed*.157,.74,1.35);
+ hitToken=id;beep(660,.07);buzz(.25);
+ let d={type:'swing',id:match?.id,arc:r.arc||0,streak:r.streak,going:r.going,x,duration};
+ if(paired&&seat)send(d);else acceptStroke(d,0)
+}
+function pingLaunch(r,x,duration,side,origin){
+ r.going=true;r.dir=-side;r.arc=++seq;r.from=r.x=origin[0]-16;r.z0=origin[2]-12;r.y0=origin[1];r.t=0;r.to=x;r.duration=duration;r.grace=0;
+ if(linked()){match.play=true;sendPose()}
+}
+function acceptStroke(d,i){
+ let r=round,side=i?-1:1;
+ if(mode!==3||!r||r.done||!Number.isFinite(d.x)||!Number.isFinite(d.duration)||!!d.going!==r.going||d.arc!==(r.arc||0)||r.streak!==d.streak)return;
+ if(paired&&(!linked()||match.end||match.id!==d.id))return;
+ if(r.going?(r.dir!==side||r.t<.64):(paired&&match.turn!==i))return;
+ let b=pingPos(r);if(r.going)r.streak++;else r.streak=0;
+ pingLaunch(r,cl(d.x,-.7,.7),cl(d.duration,.74,1.35),side,b)
+}
+function tableRally(dt){
+ let r=round;
+ let pad=session?(tool?cl(tool.end[0]-16,-.88,.88):0):cl(cur[0]*1.8,-1,1)*.81*(seat?-1:1);
+ teamPad=pad;
+ if(seat){r.bx=pad;return}
+ r.dx=pad;if(paired)r.bx=other.pad||0;
+ if(!r.going)return;
+ let i=r.dir>0?0:1,bot=!paired&&i===1,motion=i?other?.motion:!!session;
+ r.t=cl(r.t+dt/(r.duration||1.18));r.x=r.from+(r.to-r.from)*r.t;
+ if(bot)r.bx+=cl(r.to-r.bx,-dt*[.48,.84,1.48][level],dt*[.48,.84,1.48][level]);
+ if(r.t<1)return;
+ if(!bot&&motion){
+  r.grace=(r.grace||0)+dt;if(r.grace<(i?.245:.12))return
+ }else{
+  let off=r.x-(i?r.bx:r.dx);
+  if(abs(off)<.255&&(!bot||Math.random()>[.22,.1,.038][level])){
+   let x=bot?(Math.random()*2-1)*[.36,.5,.635][level]:cl(off*2.95-r.x*.72,-.72,.72);
+   r.streak++;pingLaunch(r,x,bot?[1.43,1.17,.94][level]:1.13,r.dir,pingPos(r));beep(485,.07);return
+  }
+ }
+ r.going=false;r.arc=++seq;r.grace=0;
+ if(paired){match.s[1-i]++;match.turn=i;match.play=false;if(max(...match.s)>=7)judge();syncMatch();sendPose()}
+ else{if(i)r.me++;else r.bot++;r.done=max(r.me,r.bot)>=7;say(r.done?(i?'Match won!':'Bot wins'):(i?'Your point!':'Bot scores'),1.5)}
+ beep(i?820:220,.15)
+}
+function motionTable(){return mode===3&&(session||paired&&other?.motion)}
+function drawTablePlay(){
+ let r=round;
+ for(let i of [0,1]){
+  let t=seat===i?tool:other?.tool;
+  if((seat===i?!!session:other?.motion)&&t)drawTool(t,3,i?orange:blue);
+  else if(!(seat===i?!!session:other?.motion))paddle(16+(i?r.bx:r.dx),1.08,12+(i?-1:1)*1.48,i?orange:blue,1)
+ }
+ let b=pingPos(r);ball(b,.036,0xffea4a,12);disk(b[0],.767,cl(b[2],10.65,13.35),.032,navy,10)
+}
+function handGestures(sources,poses){
+ jointMode=!!(sources.right?.hand||sources.left?.hand);
+ for(let k of ['left','right']){
+  let p=poses[k],downNow=!!(p?.bare&&p.grip),edge=downNow&&!pinches[k];
+  pinches[k]=downNow;
+  if(!edge)continue;
+  if(k===(dominant==='left'?'right':'left')){if(menu)selected=(selected+1)%8;else toggle();continue}
+  if(menu||!mode||linked()&&match.end||mode===3&&round?.done)down()
+ }
+}
+
+
 function resetRound(){round={me:0,bot:0,going:false,bx:0,dx:0,streak:0,done:false,rx:0}}
 function enter(m,local=false){
  let s=spots[m];mode=m;menu=false;held=false;flight=null;trail=[];cur=[0,0];ttl=0;charge=0;selected=m;keys={};joy=[0,0];drag=null;lift=0;ready=true;baseH=null;
@@ -472,13 +690,13 @@ function enter(m,local=false){
  if(paired&&m===1){px=seat?-2.95:-5.05;pz=-8.54}if(m===1){rim=pz>0?12.75:-12.75;yaw=atan2(-4-px,pz-rim);pitch=Math.atan2(1.37,hypot(px+4,pz-rim))}
  if(m===3||m===7)resetRound();
  if(m===4){cueAngle=0;rolling=false;for(let b of balls){b.u=0;b.v=0}if(balls[0].out)resetCue()}
- if(paired)joinStation();if(session&&hmd)align();
+ if(paired)joinStation();stance();if(session&&hmd)align();
  $('menu').hidden=true;$('leave').hidden=!m;$('ret').hidden=!!m;$('level').hidden=paired||!(m===3||m===7||m===4||m===5||m===6);$('touch').hidden=!touch||m>1;$('action').hidden=!touch||!m||m===3||m===7||m===5||m===6;
  $('action').textContent=m===6?'Press':'Hold';
  $('loc').textContent=s[0];$('stats').hidden=!m;
 }
 function option(){if(paired)return;if(mode===3||mode===7){level=(level+1)%3;resetRound();say(levels[level]+' bot • New match')}if(mode===4)rackBalls();if(mode===5){darts=[];dartScore=0;shots=0}if(mode===6)reps=0}
-function toggle(){menu=!menu;selected=mode;held=false;charge=0;$('menu').hidden=!menu||!!session;$('heading').textContent='Choose a station';$('help').textContent='Select a game to jump in, or walk up to equipment and press E. Use M for this menu and Esc to leave a game.'}
+function toggle(){clearStroke();menu=!menu;selected=mode;held=false;charge=0;$('menu').hidden=!menu||!!session;$('heading').textContent='Choose a station';$('help').textContent='Select a game to jump in, or walk up to equipment and press E. Use M for this menu and Esc to leave a game.'}
 function nearby(){if(px>2.6&&pz< -16.6)return 2;if(abs(px+4)<8.6&&abs(pz)<15)return 1;if(abs(px-12)<4.85&&abs(pz+3)<8.4)return 7;if(abs(px+18)<3&&abs(pz)<3.5)return 6;if(abs(px-4.8)<2.2&&pz>16.1)return 5;for(let i of [3,4])if(abs(px-spots[i][1])<2.5&&abs(pz-spots[i][2]+2)<3.4)return i;return 0}
 function move(dx,dz){let ok=(x,z)=>abs(x)<22.22&&abs(z)<20.5&&!blocks.some(([u,v,w,h])=>abs(x-u)<w&&abs(z-v)<h);if(ok(px+dx,pz))px+=dx;if(ok(px,pz+dz))pz+=dz}
 function predict(){
@@ -496,7 +714,7 @@ function status(){if(paired)return duelStatus();
  case 6:return count(reps,'rep')+'    •    '+count(Math.floor(reps/10),'set');
  default:return near?spots[near][0]:'Free roam'
  }}
-function guide(){let dg=duelGuide();if(dg)return dg;let vr=!!session,btn=vr?'trigger':touch?'tap':'click',press=vr?'Hold trigger':touch?'Hold button':'Hold click';
+function guide(){if(vrSport()&&activeSport())return motionHelp();let dg=duelGuide();if(dg)return dg;let vr=!!session,btn=vr?'trigger':touch?'tap':'click',press=vr?'Hold trigger':touch?'Hold button':'Hold click';
  switch(mode){
  case 1:return (vr?'Point':'Aim')+' at hoop  ·  '+press+' and release in green';
  case 2:return (vr?'Point downrange':'Aim left or right')+'  ·  '+press+' for power, release to drive';
@@ -507,12 +725,13 @@ function guide(){let dg=duelGuide();if(dg)return dg;let vr=!!session,btn=vr?'tri
  default:return vr?(near?'Trigger to play':'Left stick walk   •   Right stick turn'):''
  }}
 function press(){if(menu){if(session)enter(selected);return}if(!mode){if(near)enter(near,true);else if(session)toggle();return}
+ if(vrSport()&&activeSport()){if(mode===3&&!paired&&round.done){resetRound();clearStroke()}return}
  if(paired&&multiplayerPress())return;
  if(flight||rolling&&mode===4)return;
  if(mode===3||mode===7){if(round.done)resetRound();if(!round.going)serve();return}
  if(mode===5){if(darts.length===3)darts=[];if(!session){let f=2.28;ray=unit(add(add(forward,right,cur[0]*innerWidth/innerHeight/f),vertical,cur[1]/f))}throwDart();return}
  held=true;charge=0}
-function release(){if(!held)return;held=false;let p=charge;charge=0;if(mode===1)shoot(p);if(mode===2)drive(p);if(mode===4){if(paired)duelAction('cue',p,cueAngle);else strike(p)}}
+function release(){if(!held)return;held=false;let p=charge;charge=0;if(!session&&mode===1)shoot(p);if(!session&&mode===2)drive(p);if(mode===4){if(paired)duelAction('cue',p,cueAngle);else strike(p)}}
 function plane(z){let a=session&&hand?hand:cameraP,b=ray,k=(z-a[2])/(b[2]||.00001);return k>0?add(a,b,k):[a[0]+50,0,z]}
 function shotAim(){let r=plane(rim);return [cl(r[0],-12,4),cl(r[1],0,9),rim]}
 function shoot(p){let aim=shotAim(),s=hand||add(add(cameraP,forward,.48),up,-.32),dist=hypot(-4-s[0],rim-s[2]),t=.78+dist*.068,err=max(0,abs(p-.63)-.063)*Math.sign(p-.63);
@@ -584,7 +803,7 @@ function props(){
  rod(add(o,v,-.06-charge*.25),add(o,v,-1.25-charge*.25),.008,0xd6a96a,8,.023);
  for(let i=1;i<=44;i++){let p=add(o,v,i*.07);if(abs(p[0]-9)>.62||abs(p[2]-13)>1.25)break;
  if(balls.slice(1).some(q=>!q.out&&hypot(p[0]-9-q.x,p[2]-13-q.z)<.058))break;ball(p,.009,ice,4)}}
- if(mode===3||mode===7){
+ if(motionTable()){drawTablePlay()}else if(mode===3||mode===7){
  let r=round,b=mode===7,x=b?12:16,z=b?-3:12,k=b?3.9:1,l=b?6.17:1.2,y=b?1.03:1.08;
  paddle(x+r.dx,y,z+l,orange,b?2:1);paddle(x+r.bx,y,z-l,blue,b?2:1);
  if(r.going){let t=cl(r.t),f=t<.73?t/.73:(t-.73)/.27,ht=(t<.73?1-f:f)*(b?.99:.32)+4*f*(1-f)*(t<.73?b?1.36:.36:b?.13:.06);
@@ -594,23 +813,31 @@ function props(){
  for(let a of darts)if(abs(a[0]-4.8)<.74&&abs(a[1]-1.73)<.8)dart(a)
  if(mode===1){
  if(flight){ball(flight.o,.12,0xe96d26,14,true);disk(flight.o[0],.015,flight.o[2],.11,0x77563e,18)}
- else{let p=hand||add(add(add(cameraP,forward,.64),vertical,-.235),right,.28);
+ else if(session){if(tool)drawTool(tool,1,orange)}else{let p=hand||add(add(add(cameraP,forward,.64),vertical,-.235),right,.28);
  ball(p,.119,0xed722a,18,true);let a=shotAim();a[2]-=.3*Math.sign(rim);ringMark(a,.09,hypot(a[0]+4,a[1]-3.05)<.31?0xadff58:ice)}}
  if(mode===2){
  if(flight)ball(flight.o,max(.055,carry*.0035),W,10);
- else{let b=[bay,.109,-20];ball(b,.068,W,12);let t=held?charge*.95:0;
+ else if(session){
+ let b=targetBall();ball(b,.047,W,12);rod([bay,.03,-20],b,.012,ice);
+ if(tool)drawTool(tool,2,blue);
+ let close=tool&&hypot(...sub(tool.end,b))<.19;
+ for(let j=0;j<20;j++){let a=T*j/20,d=T*(j+1)/20;rod([bay+.138*cos(a),.042,-20+.138*sin(a)],[bay+.138*cos(d),.042,-20+.138*sin(d)],.006,close?0xbfff55:ice,4)}
+ for(let j=1;j<6;j++)ball([bay,.075,-20-.165*j],.014,0x9dffbb,6)
+ }else{let b=[bay,.109,-20];ball(b,.068,W,12);let t=held?charge*.95:0;
  let o=hand||[bay+.5,1.05,-19.49],p=[bay+.14+t,.126+t*t,-19.96+t*.42];rod(o,p,.014,silver);rod(p,add(p,X,-.11),.061,black);
  let a=cl(atan2(ray[0],-ray[2]),-.7,.7);for(let i=1;i<26;i++)ball(add(b,[sin(a),0,-cos(a)],i*.65),.022+i*.003,ice,4)}
  for(let i=1;i<trail.length;i++)rod(trail[i-1],trail[i],.012+.002*i,0xffd65c,4)
  }
  if(mode===5){if(flight)dart(flight.o);else{let p=plane(20.3);if(abs(p[0]-4.8)<1&&abs(p[1]-1.73)<1.4)ringMark(p,.02,0x83efff)}}
- if(session){for(let o of [hand,left])if(o&&(mode!==1||o!==hand)){ball(o,.044,navy);rod(o,add(o,up,-.095),.025,blue)}}
+ if(session){for(let o of [hand,left])if(o){ball(o,.044,navy);rod(o,add(o,up,-.095),.025,blue)}}
  flush();
  if(session)hud()
 }
 const hudCanvas=paint(1024,256,()=>{});
 function hud(){
  let lines=menu?['STATIONS    /    '+(selected+1)+' of 8',spots[selected][0],'A next    •    Trigger select    •    B close']:[status(),ttl>0&&!(linked()&&match.end)?info:guide(),paired?'B stations   •   X leave   •   '+roomLabel():mode?'B stations   •   X leave'+([3,7,4,5,6].includes(mode)?'   •   A '+([3,7].includes(mode)?'difficulty':'reset'):''):'B stations    •    Trigger near equipment'];
+ if(jointMode){let which=dominant==='left'?'Right':'Left';lines[2]=which+' pinch '+(menu?'next':'stations')+' • '+dominant+' pinch select'}
+ else if(vrSport()&&!menu)lines[2]=(dominant==='right'?'Right':'Left')+' • Y swap hand • B stations'+(!paired&&mode===3?' • A difficulty':' • X leave');
  let id=lines.join('/')+Math.round(charge*80)+held;if(id!==lastUI){lastUI=id;let a=hudCanvas.getContext('2d'),w=1024,h=256;
  a.fillStyle='#0b1f37';a.fillRect(0,0,w,h);a.textAlign='center';
  lines.forEach((s,i)=>{a.fillStyle=i===1?'white':'#9edfff';a.font='bold '+(i===1&&menu?66:i===2?32:41)+'px Arial';a.fillText(s,512,56+i*76,974)});
@@ -637,7 +864,7 @@ function walk(dt){if(menu||!room.hidden)return;
 function update(dt){if(!menu||paired){
  time+=dt;ttl-=dt;if(held)charge=mode===1?1-abs(1-(time-chargeStart)*.96%2):min(1,charge+dt*.76);
  for(let i=0;i<Math.ceil(dt*240);i++){let s=dt/Math.ceil(dt*240);if(flight)stepBall(s);if(mode===4&&rolling&&(!paired||!seat))poolStep(s)}
- if(mode===3||mode===7){if(!paired)rally(dt);else if(linked()&&!match.end)duelRally(dt)}
+ if(motionTable()){if(!paired||linked()&&!match.end)tableRally(dt)}else if(mode===3||mode===7){if(!paired)rally(dt);else if(linked()&&!match.end)duelRally(dt)}
  if(mode===6&&(!paired||linked()&&!match.end))bench(dt)
  }
  netStep(dt);props();if(!session)htmlUI()}
@@ -678,19 +905,26 @@ function v3(m,n){return [m[n],m[n+1],m[n+2]]}
 function position(m){return add([px,0,pz],rotate(sub(v3(m,12),origin)))}
 function align(){let m=hmd.transform.matrix;origin=[m[12],m[13]<.6?m[13]-1.62:0,m[14]];yaw-=atan2(-m[8],m[10])}
 function xr(t,frame){
- if(!session)return;session.requestAnimationFrame(xr);let dt=elapsed(t),pose=frame.getViewerPose(ref);if(!pose)return;
- if(!hmd){hmd=pose;align()}hmd=pose;let m=pose.transform.matrix;inputs={};let poses={};
- for(let input of session.inputSources){if(!input.gamepad)continue;let k=input.handedness;inputs[k]=input.gamepad;poses[k]=frame.getPose(input.targetRaySpace,ref)?.transform.matrix;if(k==='right')activeHand=input}
+ if(!session)return;session.requestAnimationFrame(xr);let dt=elapsed(t),pose=frame.getViewerPose(ref);if(!pose){clearStroke();return}
+ if(!hmd){hmd=pose;align()}hmd=pose;let m=pose.transform.matrix;inputs={};let poses={},sources={},tracked={};
+ for(let input of session.inputSources){let k=input.handedness;if(k!=='left'&&k!=='right')continue;
+ let trackedPose=getPose(frame,input);if(!trackedPose)continue;
+ sources[k]=input;tracked[k]=trackedPose;inputs[k]=input.gamepad;poses[k]=frame.getPose(input.targetRaySpace,ref)?.transform.matrix;if(k===(vrSport()?dominant:'right'))activeHand=input}
  let a=inputs.left?.axes,b=inputs.right?.axes,dead=v=>abs(v||0)<.18?0:v,stick=dead(b?.[2]);
  joy=[dead(a?.[2]),dead(a?.[3])];if(!menu&&mode===4&&!rolling&&(!linked()||match.turn===seat))cueAngle+=stick*dt*(held?.36:2.1);
- else if(!menu&&(!mode||mode===1)&&abs(stick)>.72&&!snap)yaw+=Math.sign(stick)*PI/6;
+ else if(!menu&&(!mode||mode===1)&&abs(stick)>.72&&!snap){yaw+=Math.sign(stick)*PI/6;clearStroke()}
  snap=abs(stick)>.48;look=mul(rotate(v3(m,8)),-1);walk(dt);head=cameraP=position(m);right=rotate(v3(m,0));vertical=rotate(v3(m,4));forward=look;
  hand=poses.right?position(poses.right):null;left=poses.left?position(poses.left):null;ray=poses.right?mul(rotate(v3(poses.right,8)),-1):look;
- function input(name,k,i,fn,end){let v=!!inputs[k]?.buttons[i]?.pressed;if(v&&!vrButtons[name])fn();if(!v&&vrButtons[name])end?.();vrButtons[name]=v}
+ if(vrSport()){
+ if(tracked.right)hand=add([px,0,pz],rotate(sub(tracked.right.p,origin)));
+ if(tracked.left)left=add([px,0,pz],rotate(sub(tracked.left.p,origin)))}
+ function input(name,k,i,fn,end){let v=!sources[k]?.hand&&!!inputs[k]?.buttons[i]?.pressed;if(v&&!vrButtons[name])fn();if(!v&&vrButtons[name])end?.();vrButtons[name]=v}
  input('B','right',5,toggle);input('X','left',4,()=>{if(menu)toggle();else if(mode)leave()});
  input('A','right',4,()=>{if(menu)selected=(selected+1)%8;else option()});
- input('Y','left',5,()=>{if(menu)selected=(selected+7)%8;else toggle()});
+ input('Y','left',5,()=>{if(menu)selected=(selected+7)%8;else if(vrSport())switchSide();else toggle()});
+ handGestures(sources,tracked);
  input('fire','right',0,down,release);
+ sampleMotion(t,tracked[dominant]);
  update(dt);
  G.bindFramebuffer(G.FRAMEBUFFER,layer.framebuffer);G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT);
  let rig=view(sub([px,0,pz],rotate(origin)),rotate(X),up,rotate(Z));
@@ -700,14 +934,16 @@ $('enter').onclick=async()=>{
  if(session){session.end();return}
  try{
  if(!navigator.xr)throw Error('WebXR unavailable');beep(400,.06,.01);
- let s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
- session=s;s.addEventListener('end',()=>{session=null;hand=left=hmd=null;vrButtons={};inputs={};menu=false;let i=mode;if(!paired)enter(i);else{held=false;if(i===4)yaw=0}requestAnimationFrame(desktop)});
+ let s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']});
+ session=s;s.addEventListener('end',()=>{session=null;clearStroke();jointMode=false;pinches={};hand=left=hmd=null;vrButtons={};inputs={};menu=false;let i=mode;if(!paired)enter(i);else{held=false;if(i===4)yaw=0;if(i===2){px=bay;pz=spots[2][2];yaw=0}}requestAnimationFrame(desktop)});
  if(G.makeXRCompatible)await G.makeXRCompatible();
  layer=new XRWebGLLayer(s,G,{framebufferScaleFactor:.85,antialias:true});s.updateRenderState({baseLayer:layer,depthNear:.04,depthFar:500});
  try{ref=await s.requestReferenceSpace('local-floor')}catch{ref=await s.requestReferenceSpace('local')}
- menu=false;$('menu').hidden=true;hmd=null;held=false;keys={};if(!paired)enter(mode);else if(mode===4&&seat)yaw=PI;s.requestAnimationFrame(xr)
+ menu=false;$('menu').hidden=true;hmd=null;held=false;keys={};if(!paired)enter(mode);else{stance();if(mode===4&&seat)yaw=PI;}s.requestAnimationFrame(xr)
  }catch(e){if(session)await session.end();if(!menu)toggle();$('heading').textContent='Play on Quest';$('help').textContent='Open this game’s HTTPS link in your headset browser and choose Enter VR. Allow immersive mode when prompted. On a computer, select any station below the title to play with a mouse.'}
 };
+function updateSide(){$('vrside').textContent='VR hand · '+(dominant==='right'?'Right':'Left')}
+$('vrside').onclick=()=>{dominant=dominant==='right'?'left':'right';updateSide()};
 room.hidden=true;
 enter(0);requestAnimationFrame(desktop);
 </script></body></html>
