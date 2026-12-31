@@ -62,10 +62,11 @@ let seed=23;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 if(!G){$('controls').textContent='WebGL is unavailable. Open in a browser with graphics acceleration.';throw Error('WebGL')}
 let prog=G.createProgram();
 function shader(t,s){let o=G.createShader(t);G.shaderSource(o,s);G.compileShader(o);if(!G.getShaderParameter(o,G.COMPILE_STATUS))throw Error(G.getShaderInfoLog(o));G.attachShader(prog,o)}
-shader(G.VERTEX_SHADER,`attribute vec3 p,c;attribute vec2 uv;uniform mat4 vp;uniform vec4 model;uniform vec3 eye;uniform float kind;
+shader(G.VERTEX_SHADER,`attribute vec3 p,c;attribute vec2 uv;uniform mat4 vp;uniform vec4 model;uniform vec3 hull;uniform vec3 eye;uniform float kind;
 varying vec3 col,world;varying vec2 st;varying float fog;
 void main(){
  world=p*model.w+model.xyz;
+ if(hull.z>.5)world.xz=mat2(hull.x,hull.y,-hull.y,hull.x)*p.xz+model.xz;
  gl_Position=vp*vec4(world,1.);
  col=c;st=uv;
  float d=length(world-eye);
@@ -83,11 +84,23 @@ void main(){
  vec3 color=col;float alpha=1.;
  if(kind!=0.){
   vec2 uv=st;
-  if(kind==7.)uv.x+=spin; if(kind==11.)uv+=vec2(.024,.038)*spin;
+  if(kind==7.)uv.x+=spin; if(kind>=12.&&kind<=15.)uv=(world.xz+world.y*vec2(.27,.88))*.52; if(kind==11.)uv+=vec2(.024,.038)*spin;
   vec4 t=texture2D(tex,uv);
   if(kind==6.&&t.a<.24)discard;if(kind==10.)alpha=t.a;
-  color*=t.rgb;
-  if(kind==1.||kind==8.){
+  if(kind>=12.&&kind<=15.){
+   float grain=t.r-.5;
+   if(kind==12.)color*=.97+grain*.27+(t.g-.5)*.065;
+   if(kind==13.)color*=.97+grain*.26+(t.g-.5)*.12;
+   if(kind==14.)color*=vec3(.91,.945,.971)+vec3(grain*.09+(t.b-.5)*.074);
+   if(kind==15.)color*=.965+grain*.144;
+  }else color*=t.rgb;
+  if(kind==16.&&detail>.5){
+   float z=world.z+(world.z-eye.z)*4.67/max(.5,eye.y);
+   float shine=abs(fract((z-22.)/3.5+.5)-.5);
+   color+=vec3(.29,.28,.24)*(1.-smoothstep(.02,.19,shine))*(1.-smoothstep(39.,44.,z));
+   color*=.73+.27*smoothstep(.0,.22,min(st.x,1.-st.x));
+  }
+  if(kind==1.||kind==8.||kind==15.){
    vec3 light=texture2D(lightMap,world.xz/vec2(46.,42.)+.5).rgb;
    color*=light*1.38;
    if(kind==1.&&detail>.5){
@@ -133,6 +146,10 @@ void main(){
  if(kind==2.)color*=.63+.37*smoothstep(0.,3.,world.y)+.15*smoothstep(4.,7.,world.y);
   if(kind==9.)color*=.84+.16*smoothstep(0.,10.,-world.z-20.);
  }
+ if(kind==0.&&detail>.5&&world.z<21.&&world.z> -21.&&abs(world.x)<23.){
+ float bright=max(0.,1.-abs(world.y-1.3)*.62);
+ color+=vec3(.028,.019,.007)*bright*color;
+ }
  if(kind!=3.&&kind!=4.&&detail>.5){
  color+=.095*color*(color-.54);
  color*=vec3(1.018,1.,.985);
@@ -144,6 +161,17 @@ const U=n=>G.getUniformLocation(prog,n),vp=U('vp'),eye=U('eye'),kind=U('kind'),a
 function paint(w,h,fn){let c=document.createElement('canvas');c.width=w;c.height=h;let a=c.getContext('2d');fn(a,w,h);return c}
 function tex(c,t,repeat=false){let o=t||G.createTexture();G.bindTexture(G.TEXTURE_2D,o);G.texImage2D(G.TEXTURE_2D,0,G.RGBA,G.RGBA,G.UNSIGNED_BYTE,c);for(let k of [G.TEXTURE_WRAP_S,G.TEXTURE_WRAP_T])G.texParameteri(G.TEXTURE_2D,k,repeat?G.REPEAT:G.CLAMP_TO_EDGE);G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MIN_FILTER,t?G.LINEAR:G.LINEAR_MIPMAP_LINEAR);if(!t)G.generateMipmap(G.TEXTURE_2D);return o}
 const white=tex(paint(2,2,a=>{a.fillStyle='#fff';a.fillRect(0,0,2,2)}));
+const finishTex=tex(paint(256,256,a=>{
+ let im=a.createImageData(256,256),q=im.data,r=35;
+ for(let i=0;i<65536;i++){
+ let x=i%256,y=i>>8;r=(1664525*r+1013904223)>>>0;
+ q[i*4]=r>>>24;
+ q[i*4+1]=128+44*sin(x*T/16+sin(y*T/128))+29*sin((x+y)*T/64)+31*cos(y*T/32);
+ q[i*4+2]=128+47*sin(x*T/4)+32*cos(x*T/32)+25*sin(y*T/256);
+ q[i*4+3]=255
+ }
+ a.putImageData(im,0,0)
+}),null,true);
 let data=[],world=[],dynamic=[],poolBuf=[],bufN=0,baking=true;
 let hallLight;const vesselU=U('vessel');const modelU=U('model'),detailU=U('detail'),spinU=U('spin');
 let tier=2,frameBudget=1000/60,samples=0,late=0,good=0,adaptAt=0,wasXR=false,avgFPS=0;
@@ -195,7 +223,7 @@ function visible(c,h,a){
  if(u*x+v*y+w*z+planes[i+3]+s*(abs(u)*h[0]+abs(v)*h[1]+abs(w)*h[2])<-.002)return false}
  return true
 }
-const identityModel=[0,0,0,1];
+const hullU=U('hull');const identityModel=[0,0,0,1];
 function render(m,p){
  G.uniformMatrix4fv(vp,false,m);G.uniform3fv(eye,p);G.uniform1f(detailU,tier);
  G.activeTexture(G.TEXTURE1);G.bindTexture(G.TEXTURE_2D,mode===11?skyCache:hallLight);G.activeTexture(G.TEXTURE0);
@@ -203,7 +231,8 @@ function render(m,p){
  makePlanes(m);let prevT=null,prevK=-1,prevM=null;
  for(let list of [world,dynamic])for(let e of list){
  let [b,n,t,k,c,h,a,spin]=e;
- if(!tier&&k===10&&n>12)continue; if(k!==4&&!visible(c,h,a))continue;
+ if(!tier&&k===10&&n>12)continue; if(k!==4&&!e.hull&&!visible(c,h,a))continue;
+ if(e.hull)G.uniform3fv(hullU,[cos(boat.heading),sin(boat.heading),1]);
  if(k===4)G.disable(G.DEPTH_TEST);
  if(k===10){G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE_MINUS_SRC_ALPHA);G.depthMask(false)}
  G.bindBuffer(G.ARRAY_BUFFER,b);
@@ -212,7 +241,7 @@ function render(m,p){
  if(k===7||k===11)G.uniform1f(spinU,k===11?time%500:spin);
  if((a||identityModel)!==prevM){prevM=a||identityModel;G.uniform4fv(modelU,prevM)}
  for(let i=0;i<3;i++)G.vertexAttribPointer(attr[i],i==2?2:3,G.FLOAT,false,32,i*12);
- G.drawArrays(G.TRIANGLES,0,n);
+ G.drawArrays(G.TRIANGLES,0,n);if(e.hull)G.uniform3fv(hullU,[0,0,0]);
  if(k===4)G.enable(G.DEPTH_TEST);
  if(k===10){G.depthMask(true);G.disable(G.BLEND)}
  
@@ -415,16 +444,32 @@ box(-4,7.2,-20.68,13.62,2.33,.1,blue);
 for(let i=0;i<3;i++){box(-4,4.2+i*.16,-20.63,13,.065,.05,blue)}
 sign('HANGAR  23',-4,7.2,-20.57,13.4,2.15,0,'#11263e','#9cd9ff')
 sign('HOME   00      •      AWAY   00',-4,4.92,20.5,9.7,1.28,PI,'#101a25','#ffb463')
+for(let j of [-1,1]){
+ for(let x of [-12.67,3.15]){
+ if(j<0&&x>0)continue;
+ for(let i of [-1,1]){
+ let u=x+i*.84;
+ box(u,6.47,j*20.49,1.52,2.76,.064,navy);
+ box(u,7.74,j*20.443,1.5,.12,.028,blue);
+ box(u,5.29,j*20.443,1.5,.063,.028,gold);
+ sign(i>0?'23':'H',u,6.54,j*20.41,1.39,1.29,j>0?PI:0,'#11263e','#bcdef7')
+ }
+ }
+}
 for(let x of [-11.9,3.75]){box(x,.48,6,.64,.96,1.74,metal);block(x,6,.64,1.74);for(let i=-2;i<=2;i++)for(let j of [-1,1])ball([x+.15*j,1.063,6+i*.31],.136,orange)}
 flush();// Pickleball and mesh
 floor(12,-3,10.2,17.5,.002,0x226c69);floor(12,-3,6.1,13.42,.006,0x285c96);floor(12,-3,6.1,4.26,.008,0x62abc8);
 for(let s of [-1,1]){floor(12+3.05*s,-3,.053,13.47,.014,W);for(let d of [2.13,6.71])floor(12,-3+s*d,6.15,.055,.014,W);floor(12,-3+s*4.42,.055,4.58,.014,W)}
-flush(white,8);let netTex=tex(paint(64,64,a=>{a.fillStyle='#122031';a.fillRect(0,0,5,64);a.fillRect(0,0,64,6)}),null,true)
+flush(finishTex,15);let netTex=tex(paint(64,64,a=>{a.fillStyle='#122031';a.fillRect(0,0,5,64);a.fillRect(0,0,64,6)}),null,true)
 function net(x,z,y,w,h,n){for(let s of [-1,1])box(x+w/2*s,y+h/2,z,.014*w,h+.04,.014*w,black);box(x,y+h,z,w,h*.055,.013,ice);flush();panel([x,y+h/2,z],[w,0,0],[0,-h,0],W,1,n,n*h/w);flush(netTex,6);block(x,z,w,.06)}
 net(12,-3,.04,6.72,.85,104)
 for(let z of [-8,2]){box(20,.43,z,1.3,.86,3.3,navy);box(20,.94,z,1.35,.2,3.4,0xb96f46);box(20.5,1.23,z,.33,.68,3.35,0xa05e42);block(20,z,1.3,3.4)}
 sign('PICKLEBALL',22.58,4.42,-3,10,1.9,PI/2,'#145452','#b3ffe1')
 // Driving range
+flush();
+for(let s of [-1,1])for(let j=0;j<23;j++){
+ let x=12+s*(76+6*cos(j)),z=-33-12*j;fir(x,z,8+5*sin(j*.93));
+}
 flush();
 for(let i=0;i<29;i++)panel([12,-.28,-25.95-i*10],[200,0,0],[0,0,10.03],i%2?0x45945d:0x3d8958,1,60,3);
 flush(noise('#f3fff6',1024),9);
@@ -435,6 +480,11 @@ flush();
 for(let [x,d,r,c] of goals){
 let z=-20-d;sign(Math.round(d*1.09361)+' YD',x,3.1+r*.4+(d>=165?(d>=230?d*.095:d*.044):0),z,2.2+d*.052,.7+d*.013,0,'#142f44','#ffffff')}
 for(let j=0;j<3;j++){let x=6+j*6;floor(x,-19,5.94,3.96,.01,0x1c4441);floor(x,-19.55,3.4,2.65,.025,0x2b8161);floor(x,-19.88,.055,1.48,.035,W);
+ for(let s of [-1,1]){
+ floor(x+s*1.67,-19.55,.044,2.64,.027,0x8fcfa4);
+ floor(x+s*1.12,-19.32,.015,1.95,.03,0x91cf98);
+ for(let j=0;j<5;j++)floor(x+s*1.15,-20.13+j*.38,.11,.021,.032,0xc9f2b3)
+ }
 box(x-2.77,.51,-18.94,.24,1.02,3.65,navy);box(x-2.77,1.04,-18.94,.26,.06,3.65,blue);block(x-2.77,-18.94,.24,3.65);
 box(x-2,.61,-19.15,.72,1.22,.65,metal);block(x-2,-19.15,.72,.65);box(x-2,1.53,-19.15,1.1,.73,.11,black);sign('0'+(j+1),x-2,1.52,-19.08,.97,.61);
 for(let i=0;i<6;i++)ball([x+1.31+rand()*.28,.083,-20+rand()*.42],.045,ice)
@@ -443,9 +493,22 @@ box(12.5,5.26,-20.77,21,1.28,.48,navy);box(12.5,4.61,-20.54,21,.052,.096,0xa5ebf
 // Weight room
 panel([-18,.005,0],[9.3,0,0],[0,0,33],W,.72,3,11);flush(rubber,8);
 sign('STRENGTH',-22.57,4.52,0,12,2.15,-PI/2,'#16334a','#95dfff');
-function barbell(x,y,z){rod([x-1.16,y,z],[x+1.16,y,z],.031,silver);for(let s of [-1,1])for(let j=0;j<3;j++){let u=x+s*(.71+j*.095);rod([u,y,z],[u+s*.085,y,z],.24-j*.029,j===0?blue:black,16)}}
+function barbell(x,y,z){
+ for(let side of [-1,1]){
+ rod([x+side*.17,y,z],[x+side*.43,y,z],.032,metal,8);
+ for(let k of [.195,.37,.425])rod([x+side*k,y,z],[x+side*(k+.01),y,z],.033,ice,6);
+ rod([x+side*.975,y,z],[x+side*1.02,y,z],.064,orange,8)
+ }
+ rod([x-1.16,y,z],[x+1.16,y,z],.031,silver);for(let s of [-1,1])for(let j=0;j<3;j++){let u=x+s*(.71+j*.095);rod([u,y,z],[u+s*.085,y,z],.24-j*.029,j===0?blue:black,16)}}
 function rack(x,z,live){for(let s of [-1,1]){box(x+s*.58,1.17,z,.096,2.34,.096,silver);box(x+s*.58,.07,z,.22,.12,1.76,black);box(x+s*.58,1.13,z+.1,.16,.075,.26,metal);for(let i=0;i<8;i++)box(x+s*.58,1.26+i*.12,z+.05,.035,.035,.012,black)}
 box(x,2.3,z,1.22,.08,.12,metal);box(x,.51,z+.62,.46,.14,1.62,navy);for(let i of [0,1.22])box(x,.24,z+i,.16,.48,.14,metal);if(!live)barbell(x,1.22,z+.14);block(x,z+.5,1.6,2)}
+for(let z of [0,-5,6]){
+ for(let s of [-1,1]){
+ box(-18+s*1.36,.017,z+.5,.04,.012,3.6,blue);
+ box(-18,.017,z+.5+s*1.8,2.75,.012,.034,silver);
+ box(-18+s*.21,.58,z+.62,.019,.013,1.5,blue)
+ }
+}
 rack(-18,0,true);rack(-18,-5,true);rack(-18,6,false);flush();
 for(let i=0;i<4;i++){let x=-21+i*1.85,z=-12;box(x,.13,z,1.04,.25,2.22,metal);box(x,.27,z,.87,.06,2.19,black);for(let s of [-1,1]){rod([x+s*.48,.12,z-.9],[x+s*.48,1.37,z-.51],.048,silver);box(x+s*.48,1.29,z-.18,.07,.08,.72,black)}
 box(x,1.4,z-.45,1,.42,.16,black);box(x,1.4,z-.36,.68,.28,.018,blue);block(x,z,1.04,2.22)}
@@ -454,7 +517,12 @@ flush();// Game lounge
 panel([14,.002,12.96],[17.4,0,0],[0,0,15.45],W,.78,6,5);flush(rubber,8);
 sign('THE   CLUBHOUSE',14,4.73,20.48,13,2.12,PI,'#192a40','#ffce87')
 function table(x,z,w,d,c){box(x,x===9?.639:.696,z,w,x===9?.034:.125,d,c);block(x,z,w,d);for(let s of [-1,1])for(let i of [-1,1]){box(x+s*(w*.38),.33,z+i*d*.37,.116,.66,.116,black);box(x+s*w*.38,.045,z+i*d*.37,.18,.09,.18,metal)}}
-table(16,12,1.525,2.74,0x2155a1);for(let s of [-1,1]){floor(16+.75*s,12,.023,2.74,.76,W);floor(16,12+1.36*s,1.525,.023,.76,W)}floor(16,12,.009,2.74,.76,W);net(16,12,.76,1.78,.152,84)
+flush();table(16,12,1.525,2.74,0x275995);flush(finishTex,15);
+for(let side of [-1,1]){
+ box(16+.753*side,.686,12,.035,.084,2.73,navy);
+ box(16+.772*side,.69,12,.006,.014,2.66,blue);
+ for(let i of [-1,1])rod([16+.56*side,.13,12+.96*i],[16+.56*side,.644,12+.22*i],.024,silver,5);
+}for(let s of [-1,1]){floor(16+.75*s,12,.023,2.74,.76,W);floor(16,12+1.36*s,1.525,.023,.76,W)}floor(16,12,.009,2.74,.76,W);net(16,12,.76,1.78,.152,84)
 table(9,13,1.56,2.82,0x087c70);flush();
 panel([9,.7588,13],[1.29,0,0],[0,0,2.55]);flush(tex(paint(512,512,a=>{
  let g=a.createRadialGradient(256,256,90,256,256,317);g.addColorStop(0,'#139788');g.addColorStop(.73,'#09746b');g.addColorStop(1,'#053d43');a.fillStyle=g;a.fillRect(0,0,512,512);
@@ -485,6 +553,26 @@ const numbers=tex(paint(512,512,a=>{a.textAlign='center';a.textBaseline='middle'
 }}));
 for(let x of [9,16]){for(let z of [11.7,13.25])rod([x,8.93,z],[x,4.65,z],.019,black);box(x,4.64,12.5,.51,.21,2.57,black);box(x,4.51,12.5,.46,.05,2.51,0xffe3ae);panel([x,4.482,12.5],[.46,0,0],[0,0,2.5],0xffdf99,1.32)}
 for(let z of [9,14,18]){box(21,.35,z,1.42,.7,3.2,0xa35633);box(21.55,.92,z,.34,.74,3.2,0xb26c3e);for(let j=-1;j<=1;j++)box(20.9,.71,z+j,1.08,.18,.985,0xc27e4d);block(21,z,1.42,3.2)}
+// Clubhouse cue rack and felt-lined dart cabinet
+for(let x of [9,15]){
+ box(x,1.53,20.61,2.46,2.42,.126,0x654130);
+ box(x,1.53,20.53,2.31,2.29,.05,0x164448);
+ for(let y of [.74,2.16])box(x,y,20.424,2.28,.065,.18,0xc9935c);
+ for(let j=-3;j<=3;j++){
+ let u=x+j*.282;
+ rod([u,.79,20.35],[u,2.39,20.35],.029,0xffd399,6,.012);
+ rod([u,.79,20.35],[u,1.29,20.35],.031,j%2?navy:0x8a3025,6);
+ rod([u,1.27,20.35],[u,1.31,20.35],.033,gold,6)
+ }
+}
+for(let s of [-1,1]){
+ let x=4.8+s*1.176;
+ box(x,1.73,20.49,.81,1.58,.16,0x895937);
+ box(x,1.73,20.4,.712,1.47,.06,0x142f39);
+ for(let j=0;j<6;j++)box(x,1.21+j*.161,20.36,.57,.007,.012,0x78afaa);
+ box(x,1.61,20.35,.008,1,.013,0x78afaa);
+ sign(s>0?'01':'02',x,2.28,20.35,.55,.21,PI,'#142f39','#f9d797')
+}
 const nums=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
 box(4.8,1.73,20.5,1.48,1.58,.21,0x7a4738);for(let j of [-1,1]){
  box(4.8+j*.74,1.73,20.38,.054,1.62,.085,black);box(4.8,1.73+j*.79,20.38,1.48,.047,.085,black);
@@ -510,6 +598,14 @@ function alley(){
  box(-18,-.13,31.45,8,.14,21,black);
  for(let side of [-1,1]){
  let x=-18+side*3.96;
+ for(let j=0;j<8;j++){
+ let z=22.6+j*2.47;
+ box(x-side*.105,2.91,z,.066,2.7,2.27,0x203754);
+ for(let k=0;k<2;k++)for(let v of [-1,1]){
+ let c=j%2?0x65ccef:0xffa05e,u=x-side*.154;
+ quad([u,2.9,z+.81-k*.46],[u,2.9+v*.86,z-k*.46],[u,2.9+v*.86,z-.12-k*.46],[u,2.9,z+.69-k*.46],c)
+ }
+ }
  box(x,2.65,31.45,.12,5.3,21,navy);
  for(let j of [1.12,1.25,4.7])box(x-side*.075,j,31.4,.05,.045,21,j===1.12?orange:blue)
  }
@@ -525,7 +621,7 @@ function alley(){
  }),null,true);
  for(let i of [0,1]){
  let x=laneX(i),c=i?orange:blue;
- flush();panel([x,.026,30.82],[1.067,0,0],[0,0,20.5],W,1,1,5);flush(maple,3);
+ flush();panel([x,.026,30.82],[1.067,0,0],[0,0,20.5],W,1,1,5);flush(maple,16);
  floor(x,20.8,1.07,.063,.029,black);
  for(let j=-3;j<=3;j++){
  let a=x+j*.134,z=25.37-abs(j)*.25;
@@ -826,7 +922,7 @@ function freeExtra(keepSky=false){engineNote(false);
  planner=null;
  if(extra){
  let textures=new Set();
- for(let [b,,t] of extra){G.deleteBuffer(b);if(t!==white&&t!==skyCache)textures.add(t)}
+ for(let [b,,t] of extra){G.deleteBuffer(b);if(t!==white&&t!==finishTex&&t!==skyCache)textures.add(t)}
  for(let t of textures)G.deleteTexture(t)
  }
  extra=null;world=depot;circuit=null;if(!keepSky)skyCache=null
@@ -914,7 +1010,11 @@ function circuitMesh(){
  for(let i=0;i<n;i++){
  let p=pts[i],q=pts[(i+1)%n],pos=(u,w,h)=>[u.x+w*u.r[0],h,u.z+w*u.r[2]];
  function strip(w,h,v,y,c){quad(pos(p,w,h),pos(q,w,h),pos(q,v,y),pos(p,v,y),c)}
- strip(-5.9,0,5.9,0,0x424d5a);
+ strip(-5.9,0,5.9,0,0x475158);
+ for(let side of [-1,1]){
+ strip(side*1.04,.004,side*1.47,.004,0x414b51);
+ strip(side*4.43,.005,side*4.74,.005,0x363e48)
+ }
  for(let d of [-1,1]){
  strip(4.8*d,.008,4.91*d,.008,W);strip(4.92*d,.01,5.45*d,.084,i%2?0xee4635:ice);
  strip(5.86*d,0,5.86*d,.76,i%6<3?0x163355:0x2a8fc1);strip(5.86*d,.76,6.24*d,.76,ice);
@@ -925,11 +1025,30 @@ function circuitMesh(){
  }
  }
  if(i%2===0)strip(-.064,.006,.064,.006,0x93a4ae);
- if(i%16===15)flush()
+ if(i%16===15)flush(finishTex,12)
  }
- for(let i=0;i<20;i++)for(let j=0;j<2;j++)floor(-119.75+i*.5,60-j*.5,.501,.501,.023,(i+j)%2?black:W);
+ for(let d of [-1,1])for(let i=0;i<8;i++){
+ let x=-115+d*2.15,z=65+i*5+(d+1)*1.25;
+ floor(x,z,1.8,.077,.014,ice);floor(x+d*.86,z+.55,.077,1.1,.014,ice)
+}
+for(let i=0;i<20;i++)for(let j=0;j<2;j++)floor(-119.75+i*.5,60-j*.5,.501,.501,.023,(i+j)%2?black:W);
  for(let d of [-1,1])box(-115+d*5.48,2.8,60,.29,5.6,.34,navy);
  box(-115,5.2,60,11.4,1.51,.42,black);
+ for(let i of [-1,1]){
+ for(let j=0;j<5;j++){
+ let z=6+j*12;
+ box(-126+i*1.8,3.48,z,.14,7,.14,metal);
+ box(-127,6.96,z,10,.24,12.02,navy);
+ box(-121.94,6.87,z,.21,.39,12,orange);
+ }
+ for(let j=0;j<6;j++){
+ let z=49-j*6,x=-115+i*6.7;
+ box(x,2.3,z,.086,4.67,.086,silver);
+ box(x,3.54,z+.68,.06,2.16,1.36,j%2?orange:blue);
+ }
+ }
+ for(let j=-2;j<=2;j++){box(-115+j*.82,4.23,60,.74,.64,.31,black);ball([-115+j*.82,4.23,60.16],.211,green,8)}
+
  sign('SUMMIT    /    23',-115,5.2,60.22,10.66,1.32,0,'#101828','#ffc85d');
  for(let i=0;i<6;i++){box(-126-i*1.3,i*.61,22,1.38,1.3,62,navy);box(-126-i*1.3,i*.61+.74,22,1.36,.17,62,i%2?blue:ice)}
  for(let z of [8,36,64]){box(-99,2,z,11,4,24,metal);box(-99,4.12,z,12,.27,25,orange);for(let j=-2;j<=2;j++)box(-104.6,1.5,z+j*4.7,.16,2.92,4.3,navy)}
@@ -1013,7 +1132,12 @@ function drawCar(k,self,c){
  for(let i of [-1,1]){panel(add(p,r,w*i/2),mul(f,d),mul(up,h),color,.8);panel(add(p,f,d*i/2),mul(r,w),mul(up,h),color,.91)}
  }
  shell(0,.18,.09,1.05,.18,1.65,black);shell(0,.25,.86,1.19,.16,.22,c);
- shell(0,.37,.68,.41,.22,.63,c);shell(0,.49,.69,.13,.02,.57,W);
+ shell(0,.37,.68,.41,.22,.63,c);
+ for(let side of [-1,1]){
+ shell(side*.148,.488,.69,.031,.019,.56,navy);
+ shell(side*.429,.355,.85,.27,.041,.17,orange);
+ rod(loc(side*.11,.36,.31),loc(side*.53,.21,.58),.027,silver,5)
+ }shell(0,.49,.69,.13,.02,.57,W);
  for(let i of [-1,1]){
  shell(i*.51,.29,-.03,.2,.24,.65,c);
  for(let j of [-1,1]){
@@ -1079,14 +1203,15 @@ function greenMesh(){
  flush();
  for(let i=-4;i<(D+1)*8;i++){
  let d=i/8,e=d+.125,y=hill(d),h=hill(e);
- quad([-3,y,-d],[3,y,-d],[3,h,-e],[-3,h,-e],i%16<8&&i>=0?0x39a77d:0x36a17c);
+ quad([-3,y,-d],[3,y,-d],[3,h,-e],[-3,h,-e],i%16<8&&i>=0?0x42ad78:0x369a6d);
+ for(let s of [-1,1])quad([s*2.72,y+.004,-d],[s*3,y+.004,-d],[s*3,h+.004,-e],[s*2.72,h+.004,-e],0x1c6c51);
  for(let s of [-1,1]){
  let x=s*3;
  quad([x,y-.19,-d],[x,y+.17,-d],[x,h+.17,-e],[x,h-.19,-e],0x9e6541);
  quad([x,y+.17,-d],[x+.18*s,y+.17,-d],[x+.18*s,h+.17,-e],[x,h+.17,-e],gold)
  }
  }
- for(let d of [-.59,D+1.09])box(0,.04,-d,6.36,.27,.18,0xcb804d);
+ flush(finishTex,13);for(let d of [-.59,D+1.09])box(0,.04,-d,6.36,.27,.18,0xcb804d);
  for(let [x,d,w,h] of rails){let y=hill(d);box(x,y+.19,-d,w,.38,h,navy);box(x,y+.392,-d,w,.034,h,orange)}
  for(let [x,d,r] of posts){let y=hill(d);rod([x,y,-d],[x,y+.36,-d],r,0xed6a3b,18);disk(x,y+.366,-d,r*.94,ice,22);disk(x,y+.37,-d,r*.73,orange,20)}
  for(let [x,d,w,h,g,a] of zones){
@@ -1284,7 +1409,7 @@ function lakeMesh(){
  for(let s of [-1,1])for(let i=0;i<4;i++){
  let z=3.35-i*2.15;rod([1.96*s,-.65,z],[1.96*s,.41,z],.101,0x613c27);disk(1.96*s,.413,z,.107,0xe5b775,10)
  }
- timberCabin(-7,11,'BAIT   &   TACKLE',green);timberCabin(7,11,'SUMMIT   LIFT',orange);
+ timberCabin(-7,11,'BAIT   &   TACKLE',green);timberCabin(7,11,'SKI   •   SUMMIT LIFT',orange);
  for(let x of [-7,7]){floor(x,7.57,4.6,2.41,.015,0x80543c);for(let i=0;i<10;i++)floor(x,6.5+i*.231,4.59,.203,.021,0xc59261)}
  for(let i=0;i<43;i++){
  if(i%8===0)flush();
@@ -1364,37 +1489,151 @@ let angler,shop=false,shopRow=0,shopTip='',shopTex,shopKey='',shopStick=0,lastRo
 let boat;
 const marks=[[-19,-13,'Pike Cove',0xf2be4d,5],[2,-25,'Silver Deep',0x53c7ff,7],[20,-14,'Salmon Bank',0xff7256,8]];
 function spot(x,z){return marks.find(m=>hypot(x-m[0],z-m[1])<7)}
+function helmReset(){
+ Object.assign(boat,{turn:0,gas:0,speed:0,rpm:0,wheel:null,lever:null,remoteTurn:0,remoteGas:0,remoteGrip:false,request:false,remoteRequest:false,prevGrip:[false,false]})
+}
+function captain(){return linked()?boat.driver:seat}
+function helmActive(){return boat.aboard&&captain()===seat}
+function gripping(){return helmActive()&&!!(boat.wheel||boat.lever)}
+function changeDriver(i){
+ let b=boat;if(b.driver===i)return;
+ b.driver=i;b.rev++;helmReset();b.vx=b.vz=0;
+ if(b.aboard)say(i===seat?'Your helm • Grab wheel and throttle':'Helm passed • You can fish',2.4)
+}
+function helmButton(){
+ let b=boat;
+ if(!linked()||!b.aboard||!b.guest||menu||shop||held||angler.phase!=='ready')return;
+ if(captain()!==seat){b.request=!b.request;say(b.request?'Helm requested':'Request canceled',1.8)}
+ else if(!seat)changeDriver(1);
+ else {helmReset();send({type:'passHelm',id:match.id,rev:b.rev})}
+ sendPose()
+}
+function helmData(){
+ let b=boat;
+ return [b.x,b.z,+b.aboard,+(b.aboard&&(held||angler.phase!=='ready')),b.heading,b.driver,b.rev,b.turn,b.gas,+b.request,b.height,+gripping()]
+}
+function readHelm(v){
+ if(!Array.isArray(v)||v.length!==12||!v.every(Number.isFinite))return;
+ let [x,z,on,busy,h,d,rev,w,g,req,height,grip]=v,b=boat;
+ if(abs(x)>29||z< -34||z>1||abs(h)>4||![0,1].includes(d)||!Number.isSafeInteger(rev)||rev<0)return;
+ b.guest=!!on;b.lock=!!busy&&!!on;b.received=performance.now();
+ if(seat){
+ if(rev<b.rev)return;
+ b.tx=x;b.tz=z;b.th=h;
+ if(rev!==b.rev||d!==b.driver){changeDriver(d);b.rev=rev}
+ }else{
+ if(!b.aboard&&b.guest)changeDriver(1);
+ if(!b.guest)changeDriver(0)
+ }
+ if(rev!==b.rev||d!==b.driver)return;
+ b.remoteRequest=!!req&&!!on;b.remoteGrip=!!grip&&!!on;
+ b.remoteHeight=cl(height,.7,1.48);
+ if(d!==seat){b.remoteTurn=cl(w,-1,1);b.remoteGas=cl(g,-1,1)}
+}
 function marina(){
- boat={x:4.45,z:-2,tx:4.45,tz:-2,vx:0,vz:0,aboard:false,guest:false,lock:false};
+ boat={x:5.25,z:-2,tx:5.25,tz:-2,vx:0,vz:0,aboard:false,guest:false,lock:false,driver:0,rev:0,heading:0,th:0,height:1.12,remoteHeight:1.12,received:0};
+ helmReset()
+}
+function deck(x,y,z){
+ let b=boat,c=cos(b.heading),s=sin(b.heading);
+ return [b.x+c*x-s*z,y,b.z+s*x+c*z]
+}
+function seatX(i){return paired?(i?.82:-.82):0}
+function seatBoat(){
+ let p=deck(seatX(seat),0,0);px=p[0];pz=p[2]
 }
 function toggleBoat(){
- if(menu||shop||held||angler.phase!=='ready')return;
+ if(menu||shop||held||gripping()||angler.phase!=='ready')return;
  if(!boat.aboard&&lakeZone()!=='dock'){say('Board from the dock',2);return}
  boat.aboard=!boat.aboard;
- px=(boat.aboard?boat.x:0)+(paired?(seat?.82:-.82):0);
- pz=boat.aboard?boat.z:-1.55;
- yaw=0;pitch=-.26;if(session&&hmd)align();
- say(!boat.aboard?'Back on the dock':linked()&&seat?'Passenger • Host steers • Cast together':'Left stick drives • Stop near colored buoys',3);
+ if(boat.aboard){
+ seatBoat();boat.height=cl((head?.[1]||1.68)-.46,.7,1.48)
+ }else{px=seatX(seat);pz=-1.55;boat.request=false}
+ if(!seat&&linked()&&!boat.aboard&&boat.guest)changeDriver(1);
+ yaw=boat.aboard?boat.heading:0;pitch=-.4;if(session&&hmd)align();
+ say(!boat.aboard?'Back on the dock':helmActive()?'Grip the rim • Push orange throttle forward':'Passenger • Right stick click requests helm',3);
  if(linked())sendPose()
 }
+function angleDiff(a){return atan2(sin(a),cos(a))}
 function boatStep(dt){
- let b=boat;
+ let b=boat,old=b.heading;
  if(linked()&&seat){
- let k=min(1,dt*16);b.vx=(b.tx-b.x)*16;b.vz=(b.tz-b.z)*16;b.x+=(b.tx-b.x)*k;b.z+=(b.tz-b.z)*k
+ let k=min(1,dt*16);b.vx=(b.tx-b.x)*16;b.vz=(b.tz-b.z)*16;b.x+=(b.tx-b.x)*k;b.z+=(b.tz-b.z)*k;
+ b.heading=angleDiff(old+angleDiff(b.th-old)*k)
  }else{
- let x=joy[0]+(+!!keys.KeyD)-(+!!keys.KeyA),z=joy[1]+(+!!keys.KeyS)-(+!!keys.KeyW);
- let speed=4.2/max(1,hypot(x,z)),a=session&&look?atan2(look[0],-look[2]):yaw;
- let stop=!b.aboard||held||angler.phase!=='ready'||shop||menu||linked()&&b.lock;
- let k=stop?1:min(1,dt*6);
- b.vx+=((stop?0:speed*(cos(a)*x-sin(a)*z))-b.vx)*k;
- b.vz+=((stop?0:speed*(cos(a)*z+sin(a)*x))-b.vz)*k;
+ let remote=linked()&&b.driver===1;
+ if(!session&&helmActive()){
+ b.turn=(+!!keys.KeyD)-(+!!keys.KeyA);b.gas=(+!!keys.KeyW)-(+!!keys.KeyS)
+ }
+ let gas=remote?b.remoteGas:b.gas,turn=remote?b.remoteTurn:b.turn;
+ let stop=(remote?!b.guest||performance.now()-b.received>360:!b.aboard||shop||menu)||b.aboard&&(held||angler.phase!=='ready')||linked()&&b.lock;
+ let target=gas*(gas<0?1.95:4.45);
+ b.speed=stop?0:b.speed+cl(target-b.speed,-dt*4.1,dt*(b.speed<0?4.1:2.55));
+ let steer=turn*(.28+.58*min(1,abs(b.speed)/3))*(b.speed<-.05?-1:1);
+ b.heading=angleDiff(old+(stop?0:dt*steer));
+ b.vx=sin(b.heading)*b.speed;b.vz=-cos(b.heading)*b.speed;
  let nx=b.x+b.vx*dt,nz=b.z+b.vz*dt;
  function wet(x,z){
- return !marks.some(m=>abs(x-m[0])<2.07&&abs(z-m[1])<2.73)&&(x/28)**2+(z/33)**2<1&&z<.15&&(abs(x)>4||z< -6.4)&&(x> -8||z> -20.8)
+ return !marks.some(m=>hypot(x-m[0],z-m[1])<3.34)&&(x/28)**2+(z/33)**2<1&&z<.15&&(abs(x)>5.08||z< -6.45)&&(x> -8||z> -20.8)
  }
- if(wet(nx,b.z))b.x=nx;if(wet(b.x,nz))b.z=nz
+ if(wet(nx,b.z))b.x=nx;else b.vx=0;
+ if(wet(b.x,nz))b.z=nz;else b.vz=0;
+ if(!b.vx&&!b.vz)b.speed=0
  }
- if(b.aboard){px=b.x+(paired?(seat?.82:-.82):0);pz=b.z}
+ if(b.aboard){yaw+=angleDiff(b.heading-old);seatBoat()}
+}
+function helmFrame(tracked){
+ let b=boat;
+ if(!helmActive()||menu||shop||held||angler.phase!=='ready'||linked()&&b.lock){
+ b.turn=b.gas=0;b.wheel=b.lever=null;b.prevGrip=[!!tracked.left?.grip,!!tracked.right?.grip];return
+ }
+ let c=cos(b.heading),s=sin(b.heading),pts=[left,hand],heldNow=[!!tracked.left?.grip,!!tracked.right?.grip];
+ for(let i=0;i<2;i++){
+ let p=pts[i],grip=heldNow[i]&&p;
+ let x=p?(p[0]-px)*c+(p[2]-pz)*s:0,z=p?-(p[0]-px)*s+(p[2]-pz)*c:0,y=p?p[1]-b.height:0;
+ let a=atan2(x+.075,y),r=hypot(x+.075,y);
+ let nearRim=abs(r-.186)<.115&&abs(z+.435)<.158;
+ let nearLever=hypot(x-.265,y+.047,z+.328)<.159;
+ if(grip&&!b.prevGrip[i]){
+ if(nearLever&&!b.lever){b.lever={i,z};buzz(.25)}
+ else if(nearRim&&!b.wheel){b.wheel={i,a};buzz(.25)}
+ }
+ b.prevGrip[i]=!!grip;
+ if(b.wheel?.i===i){
+ if(!grip||r<.036||r>.47||abs(z+.435)>.35)b.wheel=null;
+ else{b.turn=cl(b.turn+cl(angleDiff(a-b.wheel.a),-.45,.45)/1.35,-1,1);b.wheel.a=a}
+ }
+ if(b.lever?.i===i){
+ if(!grip||abs(x-.265)>.28||abs(y+.047)>.32||abs(z+.328)>.42)b.lever=null;
+ else {let v=b.lever.z-z;b.gas=Math.sign(v)*cl((abs(v)-.018)/.146)}
+ }
+ }
+ if(!b.wheel)b.turn=0;if(!b.lever)b.gas=0
+}
+function helmModel(){
+ let b=boat,i=captain(),local=i===seat;
+ if(!(local?b.aboard:linked()&&b.guest))return;
+ let h=local?b.height:b.remoteHeight,w=local?b.turn:b.remoteTurn,g=local?b.gas:b.remoteGas;
+ let p=(x,y,z)=>deck(seatX(i)+x,h+y,z);
+ let hub=p(-.075,0,-.435),rim=a=>p(-.075+.186*sin(a),.186*cos(a),-.435);
+ rod(p(-.075,-h,-.68),p(-.075,0,-.68),.083,navy,8);
+ rod(p(-.075,0,-.68),hub,.052,silver);
+ rod(p(-.075,0,-.64),p(-.075,0,-.567),.22,navy,18);
+ for(let j=-5;j<=5;j++){
+ let a=j*.245;
+ rod(p(-.075+.13*sin(a),.13*cos(a),-.56),p(-.075+.16*sin(a),.16*cos(a),-.56),.007,j>3?orange:ice,4)
+ }
+ let a=hypot(b.vx,b.vz)*.54-1.2;
+ rod(p(-.075,0,-.55),p(-.075+.143*sin(a),.143*cos(a),-.55),.008,orange);
+ for(let j=0;j<24;j++)rod(rim(w*1.35+j*T/24),rim(w*1.35+(j+1)*T/24),.021,j===0||j===23?gold:black,6);
+ for(let j of [-1,1,2])rod(hub,rim(w*1.35+j*PI/2),.017,silver,6);
+ rod(hub,p(-.075,0,-.395),.054,local&&b.wheel?green:metal,12);
+ let base=p(.265,-.212,-.328),tip=p(.265,-.047,-.328-g*.164);
+ rod(p(.265,-h,-.328),base,.056,navy);
+ rod(p(.265,-.213,-.52),p(.265,-.213,-.136),.045,metal);
+ for(let k of [-1,0,1])rod(p(.226,-.167,-.328+k*.155),p(.304,-.167,-.328+k*.155),.009,k<0?green:k?orange:ice);
+ rod(base,tip,.016,silver);rod(add(tip,[cos(b.heading),0,sin(b.heading)],-.056),add(tip,[cos(b.heading),0,sin(b.heading)],.056),.039,local&&b.lever?green:orange);
+ if(local&&session&&angler.phase==='ready'&&!held)for(let pt of [left,hand])if(pt)ball(pt,.033,ice,7)
 }
 function pontoon(){
  for(let s of [-1,1]){
@@ -1637,15 +1876,21 @@ function lakeStatus(){
  return '$'+bag.cash+' • '+baitText()+' • Cooler $'+bag.worth+(linked()?' • '+match.n[seat]+'/5  $'+match.s[seat]+' vs $'+match.s[1-seat]:!lakeSaved?' • Session only':'')
 }
 function lakeGuide(){
+ if(boat.aboard&&angler.phase==='ready'&&!held){
+ let key=session?'Click right stick':'H';
+ if(helmActive()&&boat.remoteRequest&&linked())return 'Helm requested • '+key+' to pass';
+ if(boat.request)return 'Helm requested • '+key+' to cancel';
+ if(gripping())return 'Push forward • Pull back to reverse • Release to coast';
+ if(!linked()||!match.end)return (spot(boat.x,boat.z)?.[2]||'Lake')+' • '+(helmActive()?boat.lock&&linked()?'Anchored while fishing':session?'Grip wheel + lever • RT casts':'W/S throttle • A/D steer':'Passenger • Cast to anchor')
+ }
  if(linked()&&!match.end&&match.n[seat]>=5&&lakeZone()==='dock')return 'Five caught • Waiting for other player';
  if(linked()&&match.end)return duelGuide();
  if(angler.phase==='fight')return session?'Circle left hand around orange crank • Pause on red':'Hold to reel • Release before the line snaps';
  if(angler.phase==='nibble')return 'Hook it now!';
  if(angler.phase!=='ready')return 'Wait for a bite • Trigger cancels';
- if(lakeZone()==='lift')return 'Start skiing • Trigger or click';
+ if(lakeZone()==='lift')return 'SKI SUMMIT • Pull trigger to start';
  if(lakeZone()==='store')return 'Open tackle shop • Trigger or click';
  if(lakeZone()==='shore')return 'Walk to dock, tackle shop or ski lift';
- if(boat.aboard)return (spot(boat.x,boat.z)?.[2]||'Open water')+' • '+(linked()&&seat?'Host drives':boat.lock&&linked()?'Anchored':session?'Left stick drives':'WASD drives')+' • Cast to fish';
  return session?'Right trigger casts • Left trigger boards':'Click and release to cast • V boat • F shop'
 }
 function fishModel(o,f){
@@ -1658,14 +1903,14 @@ function fishModel(o,f){
  ball(add(point(.145,.024),forward,-.061*m),.015*m,black,8);
 }
 function lakeProps(){
- batch('skiff',pontoon,0,[boat.x,0,boat.z,1]);
+ batch('skiff',pontoon,0,[boat.x,0,boat.z,1]);packed.get('skiff').hull=true;helmModel();
  if(tier===2&&pz<0&&px<8)for(let i=0;i<18;i++){
  let q=(time*.89+i*.419)%1,x=-15.23+(i%13)*.33;
  rod([x,5.45-q*4.98,-23.67+.52*q],[x,5.02-q*4.98,-23.61+.52*q],.026,ice,3)
  }
  if(tier&&hypot(boat.vx,boat.vz)>.5)for(let s of [-1,1])for(let i=0;i<8;i++){
  let k=(i/8+time*1.2)%1;
- ball([boat.x+s*(1.57+.37*k)-boat.vx*k*.65,-.15,boat.z+2-boat.vz*k*.65],.115-.07*k,ice,5)
+ ball(add(deck(s*(1.57+.37*k),-.15,2),[boat.vx,0,boat.vz],-k*.65),.115-.07*k,ice,5)
  }
  let a=angler;
  if(lakeZone()==='dock'&&a.phase==='ready'&&!held){
@@ -1676,7 +1921,7 @@ function lakeProps(){
  }
  }}
  if(angler.show>0&&a.phase==='ready'&&!held)fishModel(add(add(cameraP,forward,1.1),vertical,-.111),a.trophy);
- if(lakeZone()==='dock'){
+ if(lakeZone()==='dock'&&(!helmActive()||held||a.phase!=='ready')){
  let [o,p]=rodPoint(),mid=add(add(o,sub(p,o),.61),up,a.phase==='fight'?.18*a.tension:0);
  rod(o,mid,.016,navy,7,.009);rod(mid,p,.009,orange,6,.004);crank(o,p);
  if(a.here){
@@ -1690,7 +1935,7 @@ function lakeProps(){
  }
  if(other?.m===11&&opponent&&other.p&&other.f){
  avatar();
- if(other.r){let tip=other.tip||add(other.r,other.f,1.5);rod(other.r,tip,.013,orange,6,.005);if(other.float){rod(tip,other.float,.005,ice,4);ball(other.float,.075,blue,8)}}
+ if(other.r&&!boat.remoteGrip&&(!boat.guest||captain()===seat||boat.lock)){let tip=other.tip||add(other.r,other.f,1.5);rod(other.r,tip,.013,orange,6,.005);if(other.float){rod(tip,other.float,.005,ice,4);ball(other.float,.075,blue,8)}}
  }else if(other?.m===11&&opponent&&other.p){
  let p=opponent;ball(p,.145,blue,10);rod(add(p,up,-.25),add(p,up,-.72),.17,navy);
  if(other.float)rod(add(p,up,-.35),other.float,.008,blue)
@@ -1707,7 +1952,11 @@ function snowScene(){
  // Continuous piste, with an optional bypass on both sides of each jump.
  for(let d=-12;d<450;d+=2){
  let x=lineX(d),z=210-d,y=snowY(d),p=(k,w,h=0)=>[lineX(d+k)+w,snowY(d+k)+h,z-k];
- quad(p(0,-26),p(0,26),p(2,26),p(2,-26),d%8===0?0xe2f0ff:0xedf6ff);
+ quad(p(0,-12),p(0,12),p(2,12),p(2,-12),d%8===0?0xe0f1ff:0xeaf4ff);
+ for(let s of [-1,1]){
+ let t=s*(5+sin(d*.14)*1.6),u=s*(5+sin((d+2)*.14)*1.6);
+ for(let dx of [-.2,.2])quad(p(0,t+dx,.009),p(0,t+dx+.075,.009),p(2,u+dx+.075,.009),p(2,u+dx,.009),0xb7d5f0)
+ }
  for(let s of [-1,1]){
  quad(p(0,12*s),p(0,26*s),p(2,26*s),p(2,12*s),0xb1d0ea,1.01);
  quad(p(0,12*s,.015),p(0,12.14*s,.015),p(2,12.14*s,.015),p(2,12*s,.015),blue);
@@ -1722,8 +1971,16 @@ function snowScene(){
  }
  }
  }
- if(d%24===0)flush()
+ if(d%24===0)flush(finishTex,14)
  }
+ flush(finishTex,14);
+ for(let j of [-1,1]){
+ let x=lineX(9)+j*6;
+ box(x,snowY(9)+2.4,201,.34,5.25,.36,navy);
+ box(x,snowY(9)+1.1,201,.59,2.3,.62,orange)
+ }
+ box(lineX(9),snowY(9)+4.8,201,12.5,1.46,.38,navy);
+ sign('SUMMIT    /    425 M',lineX(9),snowY(9)+4.8,201.21,10,1.25,0,'#10263f','#ffdc95');
  for(let [d,dx,h] of jumps){
  let x=lineX(d)+dx,z=210-d,y=snowY(d);
  for(let i=0;i<10;i++){
@@ -1856,7 +2113,7 @@ function startTour(){
  if(mode===11){
  if(!extra)buildExtra(lakeMesh);
  resetFishing();px=paired?(seat?.85:-.85):0;pz=-1.55;pitch=-.23;yaw=0;
- say('Pine Lake • Turn around for the ski lift and shop',3);return
+ say('Pine Lake • '+(session?'Click right stick on shore':'Press K')+' to ski',3);return
  }
  if(mode===12){
  if(!extra)buildExtra(snowScene);
@@ -1875,19 +2132,14 @@ function tourStep(dt){if(mode===11){fishStep(dt);return}if(mode===12){skiStep(dt
  if(finishText||paired&&(!linked()||match.end))return;
  if(mode===9)raceStep(dt);else miniStep(dt)
 }
-function tourState(){if(mode===11)return [boat.x,boat.z,+boat.aboard,+(boat.aboard&&(held||angler.phase!=='ready')),0];if(mode===12)return [skier.x,skier.d,skier.y,skier.spin,skier.carve];
+function tourState(){if(mode===11)return helmData();if(mode===12)return [skier.x,skier.d,skier.y,skier.spin,skier.carve];
  if(mode===9)return [player.x,player.z,player.a,player.steer,player.s];
  if(mode===10)return [putt.x,putt.d,holeNo,+putt.done,putt.shots]
 }
 function readTour(v){
+ if(mode===11){readHelm(v);return}
  if(!Array.isArray(v)||v.length!==5||!v.every(Number.isFinite))return;
  let [x,z,a,b,s]=v;
- if(mode===11){
- if(abs(x)>29||z< -34||z>1)return;
- boat.guest=!!a;boat.lock=!!b;
- if(seat){boat.tx=x;boat.tz=z}
- return
- }
  if(mode===12){remoteExtra={x:cl(x,-25,25),d:cl(z,0,426),y:cl(a,0,115),spin:b,carve:cl(s,-1,1)};return}
  if(abs(x)>250||abs(z)>250||abs(a)>1000)return;
  remoteExtra=mode===9?{x,z,a,steer:cl(b,-1,1),s}:{x,d:z,hole:a,done:!!b,shots:s}
@@ -2106,7 +2358,7 @@ function receive(d){
  if(d.type==='station'&&validMode(d.m)&&Number.isInteger(d.v)){
  if(other&&d.v<=other.v)return;
  other={m:d.m,v:d.v,pad:0};match=null;held=false;pending=false;flight=null;rolling=false;charge=0;
- if(mode===11){boat.lock=false;boat.guest=false;boat.tx=boat.x;boat.tz=boat.z}if(!seat)startMatch();return
+ if(mode===11){boat.lock=false;boat.guest=false;boat.tx=boat.x;boat.tz=boat.z;boat.remoteGrip=false;boat.th=boat.heading;helmReset()}if(!seat)startMatch();return
  }
  if(d.type==='pose'&&other&&d.v===other.v&&valid3(d.p)&&valid3(d.f)){
  other.p=d.p;other.f=d.f;other.l=valid3(d.l)?d.l:null;other.r=valid3(d.r)?d.r:null;
@@ -2118,6 +2370,7 @@ function receive(d){
  return}
  if(seat&&d.type==='start'&&validState(d.state)){applyStart(d.state);return}
  if(!linked())return;
+ if(!seat&&mode===11&&d.type==='passHelm'&&d.id===match.id&&boat.driver===1&&boat.aboard&&boat.guest&&d.rev===boat.rev){changeDriver(0);sendPose();return}
  if(!seat&&d.type==='pick'&&other?.motion)acceptPick(d,1);
  if(!seat&&d.type==='swing'&&other?.motion)acceptStroke(d,1);
  if(!seat&&d.type==='act')decide(d,1);
@@ -2309,12 +2562,19 @@ function drawTool(t,m,c){
  }
  if(m===7){
  let axis=unit(sub(b,a)),side=unit(cross(t.n,axis)),u=unit(cross(side,t.n));
- rod(a,b,.023,0xeeb779);
+ rod(a,b,.023,navy);
+ for(let j=1;j<6;j++)rod(add(a,axis,.02*j),add(a,axis,.02*j+.003),.024,silver,5);
+ for(let s of [-1,1])for(let k=0;k<3;k++){
+ let p=add(add(b,t.n,s*.0107),u,-.054+k*.024);
+ quad(add(p,side,-.056),add(p,u,.032),add(add(p,u,.041),side,.003),add(add(p,side,-.056),u,.009),ice);
+ quad(add(p,side,.056),add(p,u,.032),add(add(p,u,.041),side,.003),add(add(p,side,.056),u,.009),ice)
+ }
  for(let j=0;j<20;j++){let pt=i=>add(add(b,u,.146*cos(i*T/20)),side,.107*sin(i*T/20)),p=pt(j),q=pt(j+1);
  for(let f of [-.009,.009])tri(add(b,t.n,f),add(p,t.n,f),add(q,t.n,f),f>0?c:navy);
  quad(add(p,t.n,.01),add(q,t.n,.01),add(q,t.n,-.01),add(p,t.n,-.01),ice)}
  return}
  rod(add(a,sub(a,b),.28),b,.024,0xc07a42);
+ for(let d of [-.22,-.13,.25])rod(add(a,sub(b,a),d),add(a,sub(b,a),d+.035),.025,navy,6);
  let n=unit(t.n);
  rod(add(b,n,-.014),add(b,n,.014),.115,0xf7dbaf,24);
  rod(add(b,n,.014),add(b,n,.02),.111,c,24);
@@ -2774,6 +3034,7 @@ function guide(){if(mode>=9)return tourGuide();if(!mode&&near>=9)return 'Trigger
  }}
 function press(){if(shop){tackleAction(shopRow);return}if(menu){if(session){if(tuning)tuneAction(1,true);else if(selected===13)setTune(true);else enter(selected)}return}if(!mode){if(near)enter(near,true);else if(session)toggle();return}
  if(mode===11){
+ if(gripping())return;
  if(linked()&&match.end&&lakeZone()==='dock'){duelAction('again');return}
  if(linked()&&match.n[seat]>=5&&lakeZone()==='dock'){say('Five caught • Waiting for the other angler');return}
  lakePress();return
@@ -2861,7 +3122,11 @@ function bench(dt){let old=lift;
 
 function ringMark(o,r,c){for(let j=0;j<16;j++){let p=i=>add(o,[r*cos(i*T/16),r*sin(i*T/16),0]);quad(p(j),p(j+1),add(o,sub(p(j+1),o),.85),add(o,sub(p(j),o),.85),c)}}
 function dart(a){let b=add(a,mode===5&&flight&&a===flight.o?unit(flight.v):Z,-.158);rod(a,b,.008,silver,6,.014);box(...b,.056,.006,.056,orange);box(...b,.006,.056,.056,orange)}
-function paddle(x,y,z,c,k){rod([x,y,z],[x,y,z+.026*k],.115*k,0xf8d79f,20);rod([x,y,z+.026*k],[x,y,z+.03*k],.11*k,c,20);rod([x,y,z],[x,y,z-.003*k],.11*k,black,20);rod([x,y-.075*k,z],[x+.06*k,y-.24*k,z],.025*k,0xc08349)}
+function paddle(x,y,z,c,k){rod([x,y,z],[x,y,z+.026*k],.115*k,0xf8d79f,20);rod([x,y,z+.026*k],[x,y,z+.03*k],.11*k,c,20);rod([x,y,z],[x,y,z-.003*k],.11*k,black,20);rod([x,y-.075*k,z],[x+.06*k,y-.24*k,z],.025*k,0xc08349);
+ if(k>1.1)for(let i of [-1,1])for(let h of [-1,1]){
+ let o=[x,y+.035*k,z+k*(h>0?.031:-.004)];
+ tri(o,add(add(o,X,i*.066*k),up,-.047*k),add(o,up,-.017*k),h>0?ice:blue)
+ }}
 function props(){
  dynamic=[];bufN=0;if(mode>=9){drawTour();return}
  avatar();laneProps();
@@ -2929,7 +3194,7 @@ function hud(){if(tuning){tuneHud();return}
  if(jointMode){let which=dominant==='left'?'Right':'Left';lines[2]=which+' pinch '+(menu?'next':'stations')+' • '+dominant+' pinch select'}
  if(jointMode&&!menu&&mode===1)lines[2]='Pinch to gather • Pinch both for stations';
  else if(!jointMode&&vrSport()&&!menu)lines[2]='Y swap • B stations • '+(mode===2?'A club • stick click bot':paired?'X exit':'A bot • X exit');
- if(!menu&&mode===11)lines[2]=jointMode?'Pinch cast • Free pinch stations':'LT '+(boat.aboard?'dock':'boat')+' • A bait • Y shop • B stations • X exit';
+ if(!menu&&mode===11)lines[2]=jointMode?'Pinch cast • Free pinch stations':!boat.aboard?'Click right stick to ski • LT boat • A bait • Y shop':linked()&&boat.guest?'Right stick click '+(helmActive()?'passes':'requests')+' helm • LT dock • B menu':'LT dock • A bait • Y shop • B stations';
  if(!menu&&mode===12)lines[2]='B stations • X lake • Right stick spins skis';
  if(!menu&&mode===9)lines[2]='Right stick click recover • B stations • X exit';
  if(menu&&!jointMode)lines[2]='A next • Trigger select • Left click settings • B close';
@@ -2952,7 +3217,7 @@ function htmlUI(){
  let v=mode?guide():touch?'Left pad to walk   ·   Drag to look':'<span><kbd>W A S D</kbd> Move</span><span><kbd>Drag</kbd> Look</span><span><kbd>Shift</kbd> Run</span><span><kbd>M</kbd> Stations</span>';
  if($('controls').dataset.v!==v){$('controls').dataset.v=v;$('controls').innerHTML=v}
 }
-function walk(dt){if(menu||!room.hidden)return;if(mode>=9){tourInputs(dt);return}
+function walk(dt){if(menu||!room.hidden){if(mode===11&&linked())boatStep(dt);return}if(mode>=9){tourInputs(dt);return}
  let a=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy[0],b=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy[1];
  if(!session){if(mode<2){yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*1.8;pitch=cl(pitch+((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*dt*1.2,-1.3,1.3)}
  if(mode===4&&!rolling&&(!linked()||match.turn===seat))cueAngle+=gain(4,1)*dt*(a*1.6+((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*.27)}
@@ -2997,6 +3262,7 @@ $('action').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);down()};$(
 let pad=$('touch');pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)};pad.onpointermove=e=>{if(!pad.hasPointerCapture(e.pointerId))return;let b=pad.getBoundingClientRect();joy=[cl((e.clientX-b.left-48)/37,-1,1),cl((e.clientY-b.top-48)/37,-1,1)];pad.firstElementChild.style.transform='translate('+joy[0]*26+'px,'+joy[1]*26+'px)'};pad.onpointerup=pad.onpointercancel=()=>{joy=[0,0];pad.firstElementChild.style.transform='none'}
 onkeydown=e=>{if(session||e.repeat)return;
  if(shop){if(e.code==='Escape'||e.code==='KeyF')openTackle(false);return}
+ if(room.hidden&&mode===11&&e.code==='KeyH'){helmButton();return}
  if(!e.repeat&&room.hidden&&mode===11&&e.code==='KeyV'){toggleBoat();return}
  if(!menu&&room.hidden&&mode===11&&e.code==='KeyF'){openTackle(true);return}
  if(room.hidden&&e.code==='KeyP'){setTune(!tuning);return}
@@ -3016,25 +3282,26 @@ function v3(m,n){return [m[n],m[n+1],m[n+2]]}
 function position(m){return add([px,0,pz],rotate(sub(v3(m,12),origin)))}
 function align(){let m=hmd.transform.matrix;origin=[m[12],m[13]<.6?m[13]-1.62:0,m[14]];yaw-=atan2(-m[8],m[10]);tourPose(m)}
 function xr(t,frame){
- if(!session)return;session.requestAnimationFrame(xr);let dt=elapsed(t),pose=frame.getViewerPose(ref);if(!pose){clearStroke();return}
+ if(!session)return;session.requestAnimationFrame(xr);let dt=elapsed(t),pose=frame.getViewerPose(ref);if(!pose){if(mode===11)helmReset();clearStroke();return}
  if(!hmd){hmd=pose;align()}hmd=pose;let m=pose.transform.matrix;inputs={};let poses={},sources={},tracked={};
  for(let input of session.inputSources){let k=input.handedness;if(k!=='left'&&k!=='right')continue;
  let trackedPose=getPose(frame,input);if(!trackedPose)continue;
  sources[k]=input;tracked[k]=trackedPose;inputs[k]=input.gamepad;poses[k]=frame.getPose(input.targetRaySpace,ref)?.transform.matrix;if(k===(vrSport()?dominant:'right'))activeHand=input}
  if(mode===12){origin[1]=eyeFloor-skier.y;skiView()}if(mode===9){wheelFrame(tracked);kartView()}let a=inputs.left?.axes,b=inputs.right?.axes,dead=v=>abs(v||0)<.18?0:v,stick=dead(b?.[2]);
  joy=[dead(a?.[2]),dead(a?.[3])];if(!menu&&mode===4&&!rolling&&(!linked()||match.turn===seat))cueAngle+=gain(4,1)*stick*dt*(held?.36:2.1);
- else if(!menu&&(!mode||mode===1||mode===7||mode===11&&!shop&&angler.phase==='ready')&&abs(stick)>.72&&!snap){yaw+=Math.sign(stick)*PI/6;clearStroke()}
- if(mode===2&&!menu&&!snap&&abs(stick)>.72)cycleClub(Math.sign(stick));snap=abs(stick)>.48;look=mul(rotate(v3(m,8)),-1);walk(dt);head=cameraP=position(m);right=rotate(v3(m,0));vertical=rotate(v3(m,4));forward=look;
+ else if(!menu&&(!mode||mode===1||mode===7||mode===11&&!shop&&!gripping()&&angler.phase==='ready')&&abs(stick)>.72&&!snap){yaw+=Math.sign(stick)*PI/6;clearStroke()}
+ if(mode===2&&!menu&&!snap&&abs(stick)>.72)cycleClub(Math.sign(stick));snap=abs(stick)>.48;look=mul(rotate(v3(m,8)),-1);walk(dt);if(mode===11)look=mul(rotate(v3(m,8)),-1);head=cameraP=position(m);right=rotate(v3(m,0));vertical=rotate(v3(m,4));forward=look;
  hand=poses.right?position(poses.right):null;left=poses.left?position(poses.left):null;ray=poses.right?mul(rotate(v3(poses.right,8)),-1):look;
  if(vrSport()||mode===11){
  if(tracked.right)hand=add([px,0,pz],rotate(sub(tracked.right.p,origin)));
  if(tracked.left)left=add([px,0,pz],rotate(sub(tracked.left.p,origin)))}
  function input(name,k,i,fn,end){let v=!sources[k]?.hand&&!!inputs[k]?.buttons[i]?.pressed;if(v&&!vrButtons[name])fn();if(!v&&vrButtons[name])end?.();vrButtons[name]=v}
+ if(mode===11)helmFrame(tracked);
  input('board','left',0,()=>{if(mode===11&&!jointMode)toggleBoat()});
  input('tune','left',3,()=>{if(!shop)setTune(!tuning)});
  if(shop){let axis=dead(b?.[3]),step=abs(axis)>.56?Math.sign(axis):0;if(step&&step!==shopStick)shopRow=(shopRow+8+step)%8;shopStick=step}
  if(tuning)tuneStick(stick,dead(b?.[3]),t);
- input('bot','right',3,()=>{if(!menu&&mode===2)difficulty();else if(!menu&&mode===9)placeKart(player)});input('B','right',5,toggle);input('X','left',4,()=>{if(menu||shop)toggle();else if(mode)leave()});
+ input('bot','right',3,()=>{if(!menu&&mode===2)difficulty();else if(!menu&&mode===9)placeKart(player);else if(!menu&&mode===11&&!shop&&!held&&angler.phase==='ready'){if(boat.aboard)helmButton();else enter(12)}});input('B','right',5,toggle);input('X','left',4,()=>{if(menu||shop)toggle();else if(mode)leave()});
  input('A','right',4,()=>{if(shop)shopRow=(shopRow+1)%8;else if(tuning)tuneMove(1);else if(menu)selected=(selected+1)%14;else option()});
  input('Y','left',5,()=>{if(mode===11&&!menu)openTackle(!shop);else if(tuning)tuneMove(-1);else if(menu)selected=(selected+13)%14;else if(vrSport())switchSide();else toggle()});
  handGestures(sources,tracked);
