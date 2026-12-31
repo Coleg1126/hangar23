@@ -23,6 +23,10 @@ button,#menu{pointer-events:auto}button,kbd,#controls,#stats,#msg,#action{backgr
 #persist{font-size:13px;color:#b8d0e8;margin:15px 0}#tuneDone{background:#a4efda;color:#072136}
 #sportName{font-size:22px}#tuneOpen{padding:11px}
 @media(max-width:900px){nav{flex-wrap:wrap;justify-content:end}#tuneOpen{padding:7px}}
+#tackle{position:fixed;inset:0;display:grid;place-items:center;background:#041628c9;z-index:9;overflow:auto;padding:18px;touch-action:pan-y}
+#tackle article{max-height:93dvh;overflow:auto;touch-action:pan-y}#tackle *{touch-action:pan-y}
+#wares{display:grid;gap:7px}#wares button{justify-content:space-between;width:100%;text-align:left}#wares strong{color:#ffd78d}
+#wares button:last-child{background:#165b66}#balance{color:#86f6cd}
 </style></head><body>
 <canvas id="game"></canvas><div id="shade"></div>
 <header><div id="brand"><i></i>HANGAR <b>23</b><small id="loc">Warehouse club</small></div><nav>
@@ -30,8 +34,9 @@ button,#menu{pointer-events:auto}button,kbd,#controls,#stats,#msg,#action{backgr
 <button id="tuneOpen" title="Settings (P)">Settings</button><button id="duo">Multiplayer</button><button id="map"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>Stations</button>
 <button id="enter"><svg viewBox="0 0 24 24"><path d="M5 5h14q3 0 3 3v8q0 3-3 3h-2q-1 0-3-3t-4 0q-2 3-3 3H5q-3 0-3-3V8q0-3 3-3z"/><circle cx="7" cy="11" r="1.6"/><circle cx="17" cy="11" r="1.6"/></svg>Enter VR</button></nav></header>
 <div id="stats" hidden></div><div id="ret"></div><div id="touch" hidden><i></i></div>
-<footer><div id="msg" hidden></div><div id="power" hidden><div id="zone"></div><div id="bar"></div></div><div class="row"><button id="club" hidden>Club</button><button id="level" hidden></button><button id="play" hidden></button><button id="action" hidden>Play</button></div><div id="controls"></div></footer>
-<section id="tuning" hidden role="dialog" aria-modal="true" aria-label="Sport settings"><article>
+<footer><div id="msg" hidden></div><div id="power" hidden><div id="zone"></div><div id="bar"></div></div><div class="row"><button id="tackleOpen" hidden>Tackle shop</button><button id="club" hidden>Club</button><button id="level" hidden></button><button id="play" hidden></button><button id="action" hidden>Play</button></div><div id="controls"></div></footer>
+<section id="tackle" role="dialog" aria-modal="true" aria-label="Bait and tackle" hidden><article><h2 id="balance"></h2><p id="shopnote"></p><div id="wares"></div></article></section>
+<section id="tuning"  hidden role="dialog" aria-modal="true" aria-label="Sport settings"><article>
 <h2>SETTINGS</h2><div class="row"><button id="prevSport" aria-label="Previous sport">‹</button><strong id="sportName"></strong><button id="nextSport" aria-label="Next sport">›</button></div>
 <div id="sliders"></div><p id="persist"></p><div class="row"><button id="tuneReset">Reset this sport</button><button id="tuneDone">Resume</button></div>
 </article></section><div id="menu" hidden><article><div class="row"><h2 id="heading">Choose a station</h2><button id="close" aria-label="Close">×</button></div><div id="spots"></div><button id="vrside" style="width:100%">VR hand · Right</button><p id="help"></p><p><b>Quest controls</b> · Left stick to walk, right stick to turn. Click the left stick for settings (P on keyboard). B opens stations. A changes solo difficulty and restarts the match. In golf, use A for clubs and click the right stick for difficulty. Y changes hands. X exits.</p><p>Use short motions with clear space. Basketball • Push down to dribble, grip to gather, release as you shoot. Darts • Throw and release grip. Pickleball • Swing to serve, let the first two shots bounce. With hand tracking, pinch both hands to leave basketball or pinch the free hand elsewhere.</p></article></div>
@@ -518,6 +523,12 @@ for(let [z,title,c] of [[10.2,'KART    CIRCUIT',orange],[15.2,'MINI   GOLF    / 
  sign('START',-22.035,1.39,z,1.58,.46,-PI/2)
 }
 sign('KARTS    +    MINI GOLF',-22.35,4.63,12.7,9.2,1.32,-PI/2);
+box(22.27,1.76,-14.4,.34,3.5,4.28,navy);
+for(let i of [-1,1])box(22,1.71,-14.4+2*i,.14,3.46,.14,green);
+for(let j=0;j<13;j++)box(22.04,1.2,-16.23+.305*j,.14,2.4,.286,0x895634);
+sign('OUTDOORS',21.93,2.91,-14.4,3.94,.94,PI/2,'#0d413f','#9bffde');
+sign('LAKE   +   SKI',21.93,1.42,-14.4,3.24,.69,PI/2);
+floor(20.87,-14.4,2.41,4,.021,0x166459);block(22.19,-14.4,.47,4.2);
 flush();pano();bakeLights();glassAndGlow();
 baking=false;
 
@@ -529,14 +540,14 @@ const spots=[
  ['Pool',9,14.99,0,-.53],
  ['Darts',4.8,17.91,PI,.02075],
  ['Bench press',-18,1.95,0,-.23],
- ['Pickleball',12,4.83,0,-.19],['Bowling',-16,19.6,PI,-.16],['Go karts',-19,10.2,-PI/2,0],['Mini golf',-19,15.2,-PI/2,0]
+ ['Pickleball',12,4.83,0,-.19],['Bowling',-16,19.6,PI,-.16],['Go karts',-19,10.2,-PI/2,0],['Mini golf',-19,15.2,-PI/2,0],['Pine Lake • Fishing',19.6,-14.4,PI/2,0],['Summit Ski Run',0,0,0,-.31]
 ];
 const levels=['Easy','Medium','Hard'],touch=matchMedia('(pointer:coarse)').matches;
 let px,pz,yaw,pitch,mode=0,near=0,session=null,ref,layer,hmd,head,look,ray,hand,left,keys={},joy=[0,0],cur=[0,0],drag=null,held=false,time=0,charge=0,menu=false,selected=0,info='',ttl=0,points=0,tries=0,flight=null,trail=[],darts=[],dartScore=0,shots=0,carry=0,best=0,rangeScore=0,bay=12,rim=-12.75,level=0,round,balls=[],cueAngle=0,pots=0,strokes=0,rolling=false,reps=0,lift=0,ready=true,baseH=null,tone,vrButtons={},snap=false,activeHand,zoom=1,vrUI,lastUI='',cameraP,forward,right,vertical;
 let peer,wire,paired=false,seat=0,roomCode='',other,match,epoch=0,visit=0,netClock=0,teamPad=0,opponent,remoteAim=0,peerLoad,series=[0,0],pending=false,joinTimer,offTimer,lastSeen=0,roundNo=0;
-const room=$('room'),roomText=$('roomText'),codeInput=$('roomCode'),validMode=v=>Number.isInteger(v)&&v>=0&&v<=10;
+const room=$('room'),roomText=$('roomText'),codeInput=$('roomCode'),validMode=v=>Number.isInteger(v)&&v>=0&&v<=12;
 const roomLabel=()=>seat?'Orange':'Blue',otherLabel=()=>seat?'Blue':'Orange';
-const fields=[[],['Shooting power','Dribble force','Crossover speed','Palm contact time','Gather radius'],['Swing sensitivity','Shot curve'],['Swing sensitivity','Paddle steering'],['Cue power','Aim sensitivity'],['Throwing power'],['Lift sensitivity'],['Swing sensitivity','Paddle angle','Movement speed'],['Throwing power','Hook strength'],['Steering','Throttle','Braking'],['Putt power','Aim sensitivity']];
+const fields=[[],['Shooting power','Dribble force','Crossover speed','Palm contact time','Gather radius'],['Swing sensitivity','Shot curve'],['Swing sensitivity','Paddle steering'],['Cue power','Aim sensitivity'],['Throwing power'],['Lift sensitivity'],['Swing sensitivity','Paddle angle','Movement speed'],['Throwing power','Hook strength'],['Steering','Throttle','Braking'],['Putt power','Aim sensitivity'],['Cast power','Reel speed'],['Carving','Brakes','Trick spin']];
 const storeKey='hangar23.tuning.1';
 let saved=true,prefs={},tuning=false,group=1,row=1,navHold=0,repeatAt=0,tuneTexture,tuneStamp='';
 try{let raw=JSON.parse(localStorage.getItem(storeKey)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))prefs=raw}catch{saved=false}
@@ -551,13 +562,13 @@ function showSliders(){
  $('sliders').innerHTML=fields[group].map((s,j)=>'<label>'+s+'<output>'+setting(group,j)+'%</output><input type="range" min="50" max="150" step="5" value="'+setting(group,j)+'" data-j="'+j+'"></label>').join('');
  $('persist').textContent=(paired?'Multiplayer stays live':'Solo paused')+'  •  '+(saved?'Saved on this device':'Session only')
 }
-function setTune(on){
+function setTune(on){if(shop)return;
  tuning=on;menu=on;held=false;charge=0;drag=null;keys={};joy=[0,0];clearStroke();navHold=0;lastUI='';
  $('menu').hidden=true;$('tuning').hidden=!on||!!session;
  if(on){group=mode||1;row=1;if(!session)showSliders()}
  else if(!session)document.activeElement?.blur?.()
 }
-function sportChange(d){group=(group-1+d+10)%10+1;row=0;if(!session)showSliders()}
+function sportChange(d){group=(group-1+d+12)%12+1;row=0;if(!session)showSliders()}
 function tuneMove(d){let count=fields[group].length+3;row=(row+count+d)%count}
 function tuneAction(d=1,click=false){
  let n=fields[group].length;
@@ -790,7 +801,7 @@ function buildExtra(draw){
  try{draw();flush()}finally{baking=false;data=[]}
 }
 function landscape(size){
- floor(0,0,size*2,size*2,-.16,0x579858);
+ floor(0,0,size*2,size*2,-.16,mode===12?0xb3cbe2:0x579858);
  const peaks=skyCache??=tex(paint(2048,512,(a,w,h)=>{
  let g=a.createLinearGradient(0,0,0,h);
  for(let [v,c] of [[0,'#a3cff5'],[.27,'#75bce8'],[.72,'#d2e9ef'],[1,'#fff0d5']])g.addColorStop(v,c);
@@ -1176,8 +1187,457 @@ function greenProps(){
  }
  }
 }
+// Alpine lake and outdoor hub. Only the active scene has GPU buffers.
+function timberCabin(x,z,title,c){
+ box(x,1.48,z,5,3,3.6,0x804833);
+ for(let i=0;i<14;i++)box(x,.16+i*.21,z-1.82,5.14,.16,.12,i%2?0xab6940:0x9d5637);
+ for(let s of [-1,1]){
+ box(x+s*1.58,1.43,z-1.92,1.14,1.2,.11,navy);box(x+s*1.58,1.43,z-1.99,.99,1,.032,0xffcb72);
+ box(x+s*1.58,1.43,z-2.02,.055,1.06,.041,black);box(x+s*1.58,1.43,z-2.02,1.04,.055,.04,black);
+ quad([x,4.43,z-2.38],[x+s*3,2.84,z-2.38],[x+s*3,2.84,z+2.25],[x,4.43,z+2.25],ice);
+ rod([x,4.39,z-2.38],[x+s*3,2.81,z-2.38],.12,navy,6)
+ }
+ tri([x-2.53,2.94,z-1.93],[x,4.3,z-1.93],[x+2.53,2.94,z-1.93],0x714332);
+ box(x,1.16,z-1.93,1.36,2.32,.16,navy);box(x,1.13,z-2.03,1.15,2.2,.056,c);
+ sign(title,x,2.83,z-2.17,4.35,.83,PI,'#152944','#ffdb97')
+}
+function lakeMesh(){
+ landscape(110);
+ floor(0,12,55,16.4,-.012,0x96ad75);
+ box(0,-.36,12,55,.68,16.45,0x856049);
+ for(let j=0;j<42;j++)box(0,-.05,4.1-j*.181,4,.09,.17,j%3?0xa76942:0xb98154);
+ for(let s of [-1,1])for(let i=0;i<4;i++){
+ let z=3.35-i*2.15;rod([1.96*s,-.65,z],[1.96*s,.41,z],.101,0x613c27);disk(1.96*s,.413,z,.107,0xe5b775,10)
+ }
+ timberCabin(-7,11,'BAIT   &   TACKLE',green);timberCabin(7,11,'SUMMIT   LIFT',orange);
+ for(let x of [-7,7]){floor(x,7.57,4.6,2.41,.015,0x80543c);for(let i=0;i<10;i++)floor(x,6.5+i*.231,4.59,.203,.021,0xc59261)}
+ for(let i=0;i<43;i++){
+ let a=(.04+.92*i/42)*PI,x=cos(a)*38,z=-sin(a)*44;
+ let h=2+rand()*4;
+ ball([x,-.23,z],h,0x5e7681,8);fir(x,z,h+5);fir(x+2,z+1,h+3)
+ }
+ for(let i=0;i<34;i++)fir(rand()*48-24,14+rand()*5,5+rand()*6);
+ for(let i of [-1,1])for(let j=0;j<13;j++){let x=i*(10+rand()*12),z=2+rand()*2;ball([x,-.22,z],.5+rand(),0x688387,8);if(j%3===0)fir(x,z,4+rand()*4)}
+ for(let x of [-7,7]){
+ for(let i=0;i<10;i++)floor(x*(i+.5)/10,4.98+.158*i,1,.99,.009,i%2?0xcaab7d:0xc69c6b)
+ }
+ for(let j=0;j<5;j++){
+ let x=14+j*4.5,z=12+j*2.8;
+ rod([x,0,z],[x,7+j*1.4,z],.18,metal);
+ for(let i of [-1,1]){let p=[x+i,7+j*1.4,z];rod(p,add(p,[4.5,1.4,2.8]),.05,navy);rod(p,add(p,up,-1.98),.042,metal)}
+ box(x,5+j*1.4,z,2.21,.127,.87,orange);box(x,5.45+j*1.4,z+.4,2.21,.83,.12,navy)
+ }
+ for(let j=0;j<24;j++){
+ let x=-20+j*.62,z=-26+sin(j*.24);
+ let h=6+sin(j*.6)*1.4;
+ box(x,h*.5,z,1.35,h,3.5,0x667988);
+ if(j>6&&j<15){
+ let y=5.73;
+ panel([x,y/2,z+2.03],[.665,0,0],[0,-y,0],j%2?0x90e3ef:0xdbfcff);
+ ball([x,-.056,z+2.4],.55,ice,8)
+ }
+ }
+ for(let j=0;j<22;j++)disk(5+rand()*4,-.116,-1-rand()*5,.12+rand()*.23,0x4f9f69,10);
+ for(let i=0;i<6;i++){
+ let x=-5-i*.29;rod([x,0,5],[x,.86+rand()*.26,5.24],.023,0x648039);rod([x,.83,5.21],[x,1.1,5.29],.045,0x935a39)
+ }
+ flush();
+ let water=tex(paint(512,512,a=>{
+ a.fillStyle='#207d95';a.fillRect(0,0,512,512);
+ for(let i=0;i<2000;i++){
+ a.fillStyle=i%2?'#a7fbff30':'#092e5926';a.fillRect(rand()*512,rand()*512,rand()*42+6,rand()*3+1)
+ }
+ }),null,true);
+ panel([0,-.126,-22],[90,0,0],[0,0,56],W,1,9,10);flush(water,3)
+}
+const tackleKey='hangar23.lake.v1';
+const baitNames=['Worm','Minnow','Spinner','Glow lure'];
+const varieties=[
+ ['Bluegill',.28,1.8,5,0xb7c867],['Yellow perch',.48,3.1,7,0xf1b64e],['Rainbow trout',1,8,10,0xdb89a0],
+ ['Largemouth bass',1.4,11,11,0x70b36a],['Lake trout',3.8,28,14,0x789a9a],['Northern pike',4,33,17,0x9cc16d],
+ ['Golden trout',1.1,8,75,0xffac28],['Silver sturgeon',14,74,105,0xabcde2],['Aurora salmon',9,47,185,0x68ffdb]];
+const odds=[[41,30,16,9,2,1,1,0,0],[14,22,25,21,9,5,3,1,0],[4,8,22,24,15,15,6,5,1],[1,3,10,18,17,19,13,12,7]];
+let bag={cash:0,bait:0,stock:[0,0,0,0],rod:0,reel:0,line:0,count:0,worth:0,best:0,record:'',caught:0,rare:0},lakeSaved=true;
+try{
+ let obj=JSON.parse(localStorage.getItem(tackleKey)||'{}');
+ for(let k of ['cash','count','worth','caught','rare','best','rod','reel','line','bait'])if(Number.isFinite(obj[k])&&obj[k]>=0)bag[k]=k==='best'?obj[k]:Math.floor(min(obj[k],['rod','reel','line','bait'].includes(k)?3:1e9));
+ if(Array.isArray(obj.stock))for(let j=1;j<4;j++)bag.stock[j]=cl(Math.floor(Number(obj.stock[j])||0),0,99999);
+ if(typeof obj.record==='string')bag.record=obj.record.slice(0,26);
+ if(!bag.stock[bag.bait])bag.bait=0
+}catch{lakeSaved=false}
+function saveLake(){try{localStorage.setItem(tackleKey,JSON.stringify(bag));lakeSaved=true}catch{lakeSaved=false}}
+let angler,shop=false,shopRow=0,shopTip='',shopTex,shopKey='',shopStick=0,lastRod=null,castSpeed=0;
+function resetFishing(){
+ angler={phase:'ready',timer:0,here:null,landed:0,score:0,tip:null,cast:0,winner:false};lastRod=null;castSpeed=0
+}
+function baitText(){return baitNames[bag.bait]+' '+(bag.bait?'×'+bag.stock[bag.bait]:'∞')}
+function cycleBait(){
+ if(angler.phase!=='ready')return;
+ for(let i=1;i<=4;i++){let n=(bag.bait+i)%4;if(!n||bag.stock[n]){bag.bait=n;break}}
+ saveLake();say(baitText()+' • '+odds[bag.bait].slice(6).reduce((a,b)=>a+b)+'% rare fish')
+}
+function tackleRows(){
+ let rows=[['Sell cooler • '+bag.count+' fish','+$'+bag.worth]];
+ for(let i=1;i<4;i++)rows.push([baitNames[i]+' ×5 • '+[0,4,12,32][i]+'% rare','$'+[0,20,55,115][i]]);
+ for(let [k,title] of [['rod','Rod • casting range'],['reel','Reel • retrieval speed'],['line','Line • strength']])rows.push([title+'  '+bag[k]+'/3',bag[k]===3?'MAX':'$'+[45,125,295][bag[k]]]);
+ rows.push(['Return to lake','Done']);return rows
+}
+function tackleAction(i){
+ if(!shop)return;
+ let price=0;
+ if(i===7){openTackle(false);return}
+ if(i===0){
+ if(!bag.count)shopTip='Your cooler is empty';
+ else{shopTip='Sold '+bag.count+' fish for $'+bag.worth;bag.cash+=bag.worth;bag.worth=bag.count=0}
+ }else if(i<=3){
+ price=[0,20,55,115][i];
+ if(bag.cash>=price){bag.cash-=price;bag.stock[i]+=5;bag.bait=i;shopTip='Equipped '+baitText()}else shopTip='Need $'+(price-bag.cash)+' more'
+ }else{
+ let key=['rod','reel','line'][i-4];price=[45,125,295][bag[key]];
+ if(!price)shopTip='Fully upgraded';
+ else if(bag.cash>=price){bag.cash-=price;bag[key]++;shopTip='Upgraded '+key+' to level '+bag[key]}else shopTip='Need $'+(price-bag.cash)+' more'
+ }
+ saveLake();drawShopText();beep(635,.07)
+}
+function drawShopText(){
+ if(session)return;
+ $('balance').textContent='Tackle shop  •  $'+bag.cash;
+ $('wares').innerHTML=tackleRows().map(([a,b],j)=>'<button data-item="'+j+'">'+a+'<strong>'+b+'</strong></button>').join('');
+ $('shopnote').textContent=shopTip+' • '+(lakeSaved?'Saved locally':'Session only')
+}
+function openTackle(on){
+ if(on&&mode!==11)return;
+ if(on&&angler.phase!=='ready'){say('Finish your cast first');return}
+ shop=on;shopRow=0;shopStick=0;held=false;charge=0;keys={};drag=null;joy=[0,0];
+ $('tackle').hidden=!on||!!session;
+ shopTip=bag.caught?bag.caught+' caught • '+bag.rare+' rare • Best '+bag.record+' '+bag.best+' lb':'Worms are free • Buy bait to equip it';
+ if(on)drawShopText()
+}
+$('wares').onclick=e=>{let b=e.target.closest('button');if(b)tackleAction(+b.dataset.item)};
+function shopHUD(){
+ let id=[bag.cash,shopRow,shopTip,bag.worth,bag.rod,bag.reel,bag.line,lakeSaved].join('/');
+ if(id!==shopKey){
+ shopKey=id;
+ let c=paint(1024,1024,a=>{
+ a.scale(1,4/3);a.fillStyle='#09233a';a.fillRect(0,0,1024,768);
+ a.font='bold 40px Arial';a.fillStyle='#85ffcd';a.fillText('PINE LAKE     /     $'+bag.cash,42,60);
+ a.font='bold 28px Arial';a.fillStyle='#efffff';a.fillText(shopTip,42,105,940);
+ tackleRows().forEach(([label,price],i)=>{
+ let y=132+i*68;
+ a.fillStyle=i===shopRow?'#206f79':'#12354c';a.fillRect(32,y,960,61);
+ a.fillStyle='#fff';a.font='bold 34px Arial';a.textAlign='left';a.fillText(label,55,y+43,744);
+ a.textAlign='right';a.fillStyle='#ffcb74';a.fillText(price,960,y+43)
+ });
+ a.fillStyle='#abe8ff';a.textAlign='center';a.font='bold 27px Arial';a.fillText((jointMode?'Free pinch next • Playing pinch select':'Stick to browse • Trigger to select • B close')+(lakeSaved?'':' • Session only'),512,727,959)
+ });
+ shopTex=tex(c,shopTex)
+ }
+ panel(add(head,look,1.31),mul(right,1.31),mul(vertical,-.9825));flush(shopTex,4)
+}
+function drawCatch(bait,depth,random=Math.random){
+ let n=random()*100,index=0;
+ while(index<8&&(n-=odds[bait][index])>=0)index++;
+ let [name,lo,hi,base,color]=varieties[index],fraction=Math.pow(random(),2.05-.31*bait);
+ let weight=Math.round(10*(lo+(hi-lo)*fraction*(.76+.24*cl(depth/25))))/10;
+ return {name,weight,color,rare:index>=6,price:Math.round(base+weight*(index>=6?4:2.35)),power:cl(.21+sqrt(weight)*.09,0,1)}
+}
+function lakeZone(){
+ if(pz<2.8&&abs(px)<2.1)return 'dock';
+ if(pz>5.3&&px>4.1)return 'lift';
+ if(pz>5.3&&px< -4.1)return 'store';
+ return 'shore'
+}
+function rodPoint(){
+ let a=session?hand:null;
+ let o=a||add(add(add(cameraP,forward,.42),right,.31),up,-.39);
+ let dir=session&&a?ray:unit(add(add(forward,right,cur[0]*.58),up,.265+cur[1]*.25));
+ return [o,add(o,dir,1.61)]
+}
+function lakePress(){
+ let a=angler;
+ if(shop){tackleAction(shopRow);return}
+ if(a.phase==='ready'){
+ let place=lakeZone();
+ if(place==='lift'){enter(12);return}
+ if(place==='store'){openTackle(true);return}
+ if(place!=='dock'){say('Walk onto the wooden dock to cast');return}
+ held=true;charge=castSpeed=0;lastRod=null;return
+ }
+ if(a.phase==='nibble'){a.phase='fight';a.tension=.31;a.timer=0;held=true;beep(715);buzz(.4)}
+ else if(a.phase==='fight')held=true;
+ else if(a.phase==='wait'||a.phase==='cast')endCast('Reeled in early')
+}
+function castLine(){
+ let a=angler;
+ if(a.phase!=='ready')return;
+ let power=cl(max(charge,castSpeed/7)*gain(11));
+ let reach=(4+17*power)*(1+.14*bag.rod),angle=cl(session?atan2(ray[0],-ray[2]):cur[0]*.88,-1,1);
+ let bait=bag.bait;
+ if(bait&&!bag.stock[bait])bait=0;
+ if(bait){bag.stock[bait]--;if(!bag.stock[bait])bag.bait=0;saveLake()}
+ Object.assign(a,{phase:'cast',timer:0,distance:reach,initial:reach,angle,hook:drawCatch(bait,reach),start:rodPoint()[1],delay:1.5+Math.random()*3.9,seed:Math.random()*T,cast:bait});
+ beep(260,.19);buzz(.2)
+}
+function endCast(msg){
+ angler.phase='ready';angler.here=null;held=false;charge=0;lastRod=null;say(msg,3.2)
+}
+function landFish(){
+ let a=angler,f=a.hook;
+ if(a.phase!=='fight')return;
+ bag.worth+=f.price;bag.count++;bag.caught++;if(f.rare)bag.rare++;
+ if(f.weight>bag.best){bag.best=f.weight;bag.record=f.name}
+ a.score+=f.price;a.landed++;saveLake();a.trophy=f;a.show=3.25;
+ endCast((f.rare?'RARE • ':'')+f.name+' • '+f.weight+' lb • $'+f.price);
+ beep(775,.26,.06,1240);buzz(.6);
+ if(linked()&&!match.end)duelAction('catch',f.price)
+}
+function fishStep(dt){
+ let a=angler;a.show=max(0,(a.show||0)-dt);
+ if(menu||shop)return;
+ if(a.phase==='ready'){
+ if(held){
+ charge=cl(charge+dt*.82);let tip=rodPoint()[1];
+ if(lastRod&&dt>.001)castSpeed=max(castSpeed*.94,cl((lastRod[2]-tip[2])/dt,0,12));lastRod=tip
+ }
+ return
+ }
+ a.timer+=dt;
+ if(a.phase==='cast'&&a.timer>=.72){a.phase='wait';a.timer=0;beep(135,.12)}
+ if(a.phase==='wait'&&a.timer>=a.delay){a.phase='nibble';a.timer=0;buzz(.8);beep(1000,.25);ttl=0}
+ if(a.phase==='nibble'&&a.timer>2.35){endCast('Missed bite • Wait for the float to dip');return}
+ if(a.phase==='fight'){
+ let pull=a.hook.power*(.52+.48*sin(a.timer*3.3+a.seed)),strength=1+.24*bag.line;
+ a.tension=cl(a.tension+dt*(held?(.21+.68*pull)/strength:-.72+.16*pull));charge=a.tension;
+ if(a.tension>=1){endCast('Line snapped • Release to ease tension');buzz();return}
+ if(a.timer>75||a.distance>a.initial+7){endCast('It got away');return}
+ a.distance+=dt*(held?-(3.9+1.3*bag.reel)*(.99-.54*pull)*gain(11,1):(.44+1.19*pull));
+ if(a.distance<=.65){landFish();return}
+ }
+ let p=[px+sin(a.angle)*a.distance,-.086+.036*sin(4*time)-(a.phase==='nibble'?.14:0),pz-cos(a.angle)*a.distance];
+ if(a.phase==='cast'){let u=cl(a.timer/.72);p=add(add(a.start,sub(p,a.start),u),up,10*u*(1-u))}
+ if(a.phase==='fight')p[0]+=sin(a.timer*3+a.seed)*min(1,a.distance*.17);
+ a.here=p
+}
+function lakeStatus(){
+ let a=angler;
+ if(linked()&&match.end)return duelStatus();
+ if(a.phase==='nibble')return 'BITE!   •   Pull trigger to hook';
+ if(a.phase==='fight')return Math.ceil(a.distance)+' m • Tension '+Math.round(a.tension*20)*5+'% • '+(a.tension>.72?'RELEASE':'REEL');
+ if(a.phase!=='ready')return baitNames[a.cast]+' • '+Math.round(a.initial)+' m • Watch the float';
+ return '$'+bag.cash+' • '+baitText()+' • Cooler $'+bag.worth+(linked()?' • '+match.n[seat]+'/5  $'+match.s[seat]+' vs $'+match.s[1-seat]:!lakeSaved?' • Session only':'')
+}
+function lakeGuide(){
+ if(linked()&&!match.end&&match.n[seat]>=5&&lakeZone()==='dock')return 'Five caught • Waiting for other player';
+ if(linked()&&match.end)return duelGuide();
+ if(angler.phase==='fight')return 'Hold to reel • Release before the line snaps';
+ if(angler.phase==='nibble')return 'Hook it now!';
+ if(angler.phase!=='ready')return 'Wait for a bite • Trigger cancels';
+ if(lakeZone()==='lift')return 'Start skiing • Trigger or click';
+ if(lakeZone()==='store')return 'Open tackle shop • Trigger or click';
+ if(lakeZone()==='shore')return 'Walk to dock, tackle shop or ski lift';
+ return session?'Hold, flick and release • A bait • Y shop':'Hold and release to cast • Q bait • F shop'
+}
+function fishModel(o,f){
+ let m=cl(.6+sqrt(f.weight)*.12,.6,1.31);
+ let point=(x,y)=>add(add(o,right,x*m),vertical,y*m);
+ rod(point(-.21,0),point(.04,0),.032*m,f.color,12,.097*m);
+ rod(point(.04,0),point(.21,0),.097*m,f.color,12,.037*m);
+ tri(point(-.2,0),point(-.33,.081),point(-.33,-.081),0xf07a42);
+ tri(point(-.09,.04),point(-.058,.151),point(.071,.064),f.color);
+ ball(add(point(.145,.024),forward,-.061*m),.015*m,black,8);
+}
+function lakeProps(){
+ let a=angler;
+ if(lakeZone()==='dock'&&a.phase==='ready'&&!held){
+ for(let j=0;j<3;j++){
+ let t=time*.42+j*2.08,p=[cos(t)*5,-.08,-8-j*3+sin(t*2)];
+ if(sin(t*1.34)>.34)for(let i=0;i<12;i++){
+ let pt=k=>[p[0]+cos(k*T/12)*.41,-.114,p[2]+sin(k*T/12)*.36];rod(pt(i),pt(i+1),.011,ice,4)
+ }
+ }}
+ if(angler.show>0&&a.phase==='ready'&&!held)fishModel(add(add(cameraP,forward,1.1),vertical,-.111),a.trophy);
+ if(lakeZone()==='dock'){
+ let [o,p]=rodPoint(),mid=add(add(o,sub(p,o),.61),up,a.phase==='fight'?.18*a.tension:0);
+ rod(o,mid,.016,navy,7,.009);rod(mid,p,.009,orange,6,.004);ball(add(o,up,-.046),.052,metal,8);
+ if(a.here){
+ let b=a.here,m=add(add(p,sub(b,p),.53),up,-.11);
+ rod(p,m,.004,ice,4);rod(m,b,.003,ice,4);
+ ball(b,.083,orange,10);rod(b,add(b,up,.204),.024,ice,6);
+ if(a.phase!=='cast')for(let i=0;i<18;i++){
+ let pt=j=>[b[0]+cos(j*T/18)*(.26+time%1*.46),-.116,b[2]+sin(j*T/18)*(.26+time%1*.46)];rod(pt(i),pt(i+1),.008,ice,4)
+ }
+ }
+ }
+ if(other?.m===11&&opponent&&other.p){
+ let p=opponent;ball(p,.145,blue,10);rod(add(p,up,-.25),add(p,up,-.72),.17,navy);
+ if(other.float)rod(add(p,up,-.35),other.float,.008,blue)
+ }
+}
+const jumps=[[46,-4,2.2],[101,1,2.7],[158,1,3.2],[213,0,2.8],[267,-1,3.4],[319,0,3.2],[370,0,2.65]];
+const snowY=d=>max(0,(425-d)*.206);
+const lineX=d=>4.5*sin(d*.045)-2.7*sin(d*.078);
+const flagX=d=>lineX(d)+sin(d*.13)*5.1;
+let skier,paceSkier,snowClock,snowOffset=0,eyeFloor=0;
+function newSkier(side){return {x:side*1.12,d:0,y:snowY(0),v:0,vx:0,vy:0,air:0,spin:0,score:0,gates:0,jumps:0,clock:0,done:false,carve:0}}
+function snowScene(){
+ landscape(302);
+ // Continuous piste, with an optional bypass on both sides of each jump.
+ for(let d=-12;d<450;d+=2){
+ let x=lineX(d),z=210-d,y=snowY(d),p=(k,w,h=0)=>[lineX(d+k)+w,snowY(d+k)+h,z-k];
+ quad(p(0,-26),p(0,26),p(2,26),p(2,-26),d%8===0?0xe2f0ff:0xedf6ff);
+ for(let s of [-1,1]){
+ quad(p(0,12*s),p(0,26*s),p(2,26*s),p(2,12*s),0xb1d0ea,1.01);
+ quad(p(0,12*s,.015),p(0,12.14*s,.015),p(2,12.14*s,.015),p(2,12*s,.015),blue);
+ if(d%6===0){
+ let pos=p(0,s*12.5);rod(pos,add(pos,up,1.55),.073,orange,5);
+ for(let j of [.4,1.12])quad(p(0,s*12.5,j),p(0,s*12.5,j+.18),p(6,s*12.5,j+.18),p(6,s*12.5,j),0xef6e41);
+ let xx=x+s*(16+rand()*6),h=4+rand()*6;
+ rod([xx,y-.26,z],[xx,y+h*.75,z],h*.035,0x654c42,5);
+ for(let j=0;j<2;j++){
+ rod([xx,y+h*(.12+.32*j),z],[xx,y+h*(.76+.24*j),z],h*(.27-.072*j),0x185367,6,.01);
+ rod([xx,y+h*(.28+.31*j),z],[xx,y+h*(.785+.24*j),z],h*(.21-.057*j),ice,6,.01)
+ }
+ }
+ }
+ if(d%24===0)flush()
+ }
+ for(let [d,dx,h] of jumps){
+ let x=lineX(d)+dx,z=210-d,y=snowY(d);
+ for(let i=0;i<10;i++){
+ let pt=(j,w)=>[x+w,snowY(d-10+j)+h*(j/10)**2+.025,z+10-j];
+ quad(pt(i,-3.25),pt(i,3.25),pt(i+1,3.25),pt(i+1,-3.25),i===9?gold:0x6dc5e9);
+ for(let s of [-1,1])quad(pt(i,s*3.25),pt(i+1,s*3.25),[x+s*3.25,snowY(d-9+i),z+9-i],[x+s*3.25,snowY(d-10+i),z+10-i],navy);
+ if(i%3===1)for(let s of [-1,1])quad(add(pt(i,s*1.63),up,.032),add(pt(i,s*1.06),up,.032),add(pt(i+1,0),up,.032),add(pt(i+1,.54*s),up,.032),W)
+ }
+ for(let s of [-1,1])rod([x+s*3.25,y,z],[x+s*3.25,y+h+1.4,z],.061,gold,5)
+ }
+ for(let d=20;d<420;d+=28){
+ if(jumps.some(([j])=>d>=j-12&&d<=j+10))continue;
+ for(let s of [-1,1]){
+ let x=flagX(d)+s*3.15,y=snowY(d),z=210-d;
+ rod([x,y,z],[x,y+2.35,z],.053,navy,6);box(x+s*.39,y+1.83,z,.78,1.05,.066,0x086bbb)
+ }
+ }
+ let x=lineX(425);
+ for(let s of [-1,1])box(x+12*s,3.8,-215,.42,7.62,.52,navy);
+ box(x,6.95,-215,24,2.19,.5,navy);sign('FINISH    /    SUMMIT',x,6.96,-214.73,16,1.9);
+ for(let j=0;j<24;j++)floor(x-11.5+j,-215,1,.98,.023,j%2?W:black);
+ flush()
+}
+function skiPhysics(k,dt,turn,tuck,brake,twist,self){
+ if(k.done)return;
+ k.clock+=dt;
+ let old=k.d;
+ k.carve+=cl(turn-k.carve,-dt*3,dt*3);
+ if(!k.air){
+ k.v=cl(k.v+dt*(2.02+1.53*tuck-8.7*brake-.0056*k.v*k.v-abs(k.carve)*.58),0,26);
+ k.vx+=cl(k.carve*k.v*.65-k.vx,-dt*13,dt*13);
+ }else{k.air+=dt;k.vy-=9.81*dt;k.y+=k.vy*dt;k.spin+=twist*dt*4.18}
+ k.d+=k.v*dt;k.x+=k.vx*dt;
+ let y=snowY(k.d),limit=lineX(k.d);
+ if(abs(k.x-limit)>11.9){
+ k.x=limit+11.88*Math.sign(k.x-limit);k.vx*=-.24;k.v*=.88;if(self&&k.v>6)buzz(.23)
+ }
+ if(!k.air){
+ k.y=y;
+ if(k.v<4&&brake>.15&&jumps.some(([d,x])=>k.d>d-10&&k.d<d&&abs(k.x-lineX(d)-x)<3.25))k.v=max(2,k.v);
+ for(let [d,dx,h] of jumps){
+ if(k.d<d-10||old>=d||abs(k.x-lineX(d)-dx)>3.25)continue;
+ let q=cl((k.d-d+10)/10);k.y+=h*q*q;
+ if(k.d>=d){
+ let slope=h*.2-.206;
+ // Trade forward energy for ramp height and vertical takeoff speed.
+ k.v=sqrt(max(16,k.v*k.v*(1+.206*.206)-2*9.81*h)/(1+slope*slope));
+ k.vy=slope*k.v;k.air=.001;k.spin=0;k.vx*=.65;
+ if(self){beep(416,.09);buzz(.21)}
+ }break
+ }
+ }else if(k.y<=y){
+ let spins=Math.round(k.spin/T),clean=abs(k.spin-spins*T)<1.25;
+ let bonus=clean?Math.round(85*k.air)+abs(spins)*170:15;
+ k.score+=bonus;k.jumps++;k.y=y;k.air=0;k.spin=0;
+ if(!clean)k.v*=.54;
+ if(self){say((clean?(spins?abs(spins)*360+'° landed':'Clean landing'):'Rough landing')+' • +'+bonus,1.24);buzz(.42)}
+ }
+ for(let d=20;d<420;d+=28)if(old<d&&k.d>=d&&abs(k.x-flagX(d))<3.15&&!jumps.some(([j])=>d>=j-12&&d<=j+10)){
+ k.score+=75;k.gates++;if(self)beep(796,.07)
+ }
+ if(k.d>=425&&!k.air){
+ k.done=true;k.score+=Math.round(max(0,51-k.clock)*12);k.v=0;
+ if(self&&linked())duelAction('snow',k.score)
+ }
+}
+function skiStep(dt){
+ if(paired&&(!linked()||match.end)||finishText)return;
+ snowClock+=dt;if(snowClock<0)return;
+ let turn=cl((joy[0]+(+!!(keys.KeyD||keys.ArrowRight))-(+!!(keys.KeyA||keys.ArrowLeft)))*gain(12),-1,1);
+ let brake=cl(max(joy[1],keys.KeyS||keys.ArrowDown?1:0,inputs.left?.buttons[0]?.value||0)*gain(12,1)),tuck=cl(max(-joy[1],keys.KeyW||keys.ArrowUp||held?1:0));
+ let twist=cl((session?inputs.right?.axes?.[2]||0:(+!!keys.KeyE)-(+!!keys.KeyQ))*gain(12,2),-1,1);
+ for(let s=dt;s>0;s-=1/120){
+ let step=min(s,1/120);
+ skiPhysics(skier,step,menu?0:turn,tuck,brake,twist,true);
+ if(!paired&&botOn){
+ let b=paceSkier,t=jumps.find(([d])=>d>b.d);
+ let x=t&&t[0]-b.d<39?lineX(t[0])+t[1]:lineX(b.d+14);
+ let steer=cl((x-b.x-b.vx*.45)*.25+.19*sin(b.clock*1.8)*(2-level),-1,1);
+ skiPhysics(b,step,steer,[0,.43,.93][level],0,level===2&&b.air<1.49?1:0,false)
+ }
+ }
+ if(skier.done&&!paired&&(!botOn||paceSkier.done)){
+ finishText=botOn?(skier.score===paceSkier.score?'Tie':skier.score>paceSkier.score?'You win':'Bot wins')+' • '+skier.score+' vs '+paceSkier.score:'Run complete • '+skier.score+' pts'
+ }
+}
+function skiView(){
+ px=skier.x;pz=210-skier.d;yaw=snowOffset+skier.carve*.17;pitch=-.33
+}
+function skiDraw(k,me){
+ if(!k)return;
+ let o=[k.x,k.y,210-k.d],a=k.carve*.48+k.spin,r=rightAt(a),f=forwardAt(a),col=me?0x118ace:orange;
+ for(let s of [-1,1]){
+ let p=add(o,r,s*.187),v=add(f,up,k.air?0:-.206);
+ panel(add(add(p,up,.116),v,.27),mul(r,.123),mul(v,1.72),col);
+ let tip=add(add(p,up,.116),v,1.13);panel(add(tip,up,.041),mul(r,.125),add(mul(v,.22),up,.111),gold);
+ let handAt=add(add(add(o,up,1.01),r,.44*s),f,.38);
+ rod(handAt,add(add(p,r,.37*s),f,-.52),.014,metal,5);ball(handAt,.052,navy,8)
+ }
+ if(!me){
+ rod(add(o,up,.73),add(o,up,1.29),.17,col,8,.23);ball(add(o,up,1.51),.18,navy);
+ for(let j of [-1,1])rod(add(o,up,.81),add(o,r,j*.2),.083,navy,6)
+ }
+}
+function snowStatus(){
+ if(paired&&(!linked()||match.end))return duelStatus();
+ if(finishText)return finishText;
+ if(snowClock<0)return 'Summit • Start in '+Math.ceil(-snowClock);
+ return Math.round(skier.v*2.237)+' mph • '+min(425,Math.round(skier.d))+'/425 m • '+skier.score+' pts'+(skier.air?' • '+Math.round(skier.spin*180/PI)+'°':'')
+}
+function snowGuide(){
+ if(paired&&(!linked()||match.end))return duelGuide();
+ if(finishText)return 'Trigger or click to ski again • X returns to lake';
+ if(skier.done)return 'Run finished • Waiting for opponent';
+ return session?(skier.air?'Right stick spins skis • Straighten before landing':'Left stick carve • Forward tuck • Back brake • Blue jumps'):'A / D steer • W tuck • S brake • Q / E spin in air'
+}
+
+function lakeWalk(dt){
+ if(shop||angler.phase!=='ready'||held)return;
+ if(!session)yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*1.9;
+ let a=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy[0],b=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy[1];
+ let u=session&&look?atan2(look[0],-look[2]):yaw,v=dt*3.05/max(1,hypot(a,b));
+ let ok=(x,z)=>abs(x)<12&&z<8.73&&(z>=4.08||abs(x)<1.79&&z> -3.07);
+ let x=px+(a*cos(u)+b*sin(u))*v,z=pz+(a*sin(u)-b*cos(u))*v;
+ if(ok(x,pz))px=x;if(ok(px,z))pz=z
+}
 function startTour(){
  finishText='';remoteExtra=null;angleBase=0;seatOffset=0;steerWheel=null;
+ if(mode===11){
+ if(!extra)buildExtra(lakeMesh);
+ resetFishing();px=paired?(seat?.85:-.85):0;pz=-1.55;pitch=-.23;yaw=0;
+ say('Pine Lake • Turn around for the ski lift and shop',3);return
+ }
+ if(mode===12){
+ if(!extra)buildExtra(snowScene);
+ skier=newSkier(seat?1:-1);paceSkier=newSkier(1);snowClock=-3;snowOffset=0;skiView();return
+ }
  if(mode===9){
  if(!circuit)buildExtra(circuitMesh);beep(395,.08);
  player=kart(seat);ghost=kart(1);raceClock=-3;mapStamp='';kartView()
@@ -1187,21 +1647,21 @@ function resetTour(){
  if(mode<9)return;
  startTour();if(session&&hmd)align()
 }
-function tourStep(dt){
+function tourStep(dt){if(mode===11){fishStep(dt);return}if(mode===12){skiStep(dt);return}
  if(finishText||paired&&(!linked()||match.end))return;
  if(mode===9)raceStep(dt);else miniStep(dt)
 }
-function tourState(){
+function tourState(){if(mode===12)return [skier.x,skier.d,skier.y,skier.spin,skier.carve];
  if(mode===9)return [player.x,player.z,player.a,player.steer,player.s];
  if(mode===10)return [putt.x,putt.d,holeNo,+putt.done,putt.shots]
 }
 function readTour(v){
  if(!Array.isArray(v)||v.length!==5||!v.every(Number.isFinite))return;
- let [x,z,a,b,s]=v;
+ let [x,z,a,b,s]=v;if(mode===12){remoteExtra={x:cl(x,-25,25),d:cl(z,0,426),y:cl(a,0,115),spin:b,carve:cl(s,-1,1)};return}
  if(abs(x)>250||abs(z)>250||abs(a)>1000)return;
  remoteExtra=mode===9?{x,z,a,steer:cl(b,-1,1),s}:{x,d:z,hole:a,done:!!b,shots:s}
 }
-function tourStatus(){
+function tourStatus(){if(mode===11)return lakeStatus();if(mode===12)return snowStatus();
  if(paired&&(!linked()||match.end))return duelStatus();
  if(finishText)return finishText;
  if(mode===9){
@@ -1211,7 +1671,7 @@ function tourStatus(){
  }
  return (holeNo+1)+'/18 • '+fairway.name+' • Par '+fairway.par+' • '+putt.shots+' shots • '+(total+(putt.done?0:putt.shots))+(paired?' vs '+match.s[1-seat]:botOn?' vs '+(botTotal+rival.shots):'')
 }
-function tourGuide(){
+function tourGuide(){if(mode===11)return lakeGuide();if(mode===12)return snowGuide();
  if(paired&&(!linked()||match.end))return duelGuide();
  if(finishText)return 'Trigger or click to replay';
  if(mode===9){
@@ -1240,6 +1700,8 @@ function kartMap(){
  panel(p,mul(rightAt(a),.235),[0,-.234,0]);flush(mapTex,3)
 }
 function drawTour(){
+ if(mode===11){lakeProps();flush();if(session){if(shop)shopHUD();else hud()}return}
+ if(mode===12){skiDraw(skier,true);skiDraw(paired?remoteExtra:botOn?paceSkier:null,false);flush();if(session)hud();return}
  if(mode===10){greenProps();flush()}
  else{
  let otherKart=paired?remoteExtra:botOn?ghost:null;
@@ -1248,13 +1710,13 @@ function drawTour(){
  }
  if(session)hud()
 }
-function tourInputs(dt){
+function tourInputs(dt){if(mode===11){lakeWalk(dt);return}
  if(mode!==10||menu||putt.done||putt.roll)return;
  let axis=session?inputs.right?.axes?.[2]||0:(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
  if(abs(axis)>.17){aimGreen+=axis*dt*gain(10,1)*(keys.ShiftLeft?.32:1.35);positionPutt();clearStroke()}
 }
 function tourPose(m){
- let facing=atan2(-m[8],m[10]);
+ let facing=atan2(-m[8],m[10]);if(mode===12){snowOffset=-facing;eyeFloor=origin[1];origin[1]=eyeFloor-skier.y;skiView()}
  if(mode===9){seatOffset=-facing;origin[1]=m[13]-1.055;kartView()}
  if(mode===10){angleBase=-facing;positionPutt()}
 }
@@ -1358,7 +1820,7 @@ function applyStart(s){clearStroke();if(mode===8)restartLanes();resetTour();
  match=s;series=s.series.slice();drib=null;owner="";resetStats();pending=false;rackBalls();resetRound();ttl=0;beep(540,.12);
  say(rules(),2.2)
 }
-function rules(){return ['','First to 5 baskets','5 drives each • Target points, then longest carry','First to 7 • Return after the bounce','Alternate shots • Most balls wins','9 darts each • Highest total wins','First to 10 reps','First to 7 • Move sideways to return','Ten frames • Highest score wins','Three laps • Fastest time','18 holes • Fewest strokes'][mode]}
+function rules(){return ['','First to 5 baskets','5 drives each • Target points, then longest carry','First to 7 • Return after the bounce','Alternate shots • Most balls wins','9 darts each • Highest total wins','First to 10 reps','First to 7 • Move sideways to return','Ten frames • Highest score wins','Three laps • Fastest time','18 holes • Fewest strokes','Five fish each • Highest catch value','Score gates, jumps and landings'][mode]}
 function finish(w){
  if(match.end)return;match.end=true;match.w=w;if(w!==-1)series[w]++;
  match.series=series.slice();beep(w===0?840:260,.35);held=false;charge=0
@@ -1375,7 +1837,11 @@ function decide(d,i){
  if(!linked()||d.id!==match.id||!Number.isFinite(d.value)||!Number.isFinite(d.angle))return;
  let s=match;
  if(s.end){if(d.act==='again'){s.rematch[i]=true;if(s.rematch.every(Boolean))return startMatch();syncMatch()}return}
- if(d.act==='tour'&&mode===9&&!s.n[i]){
+ if(d.act==='catch'&&mode===11&&s.n[i]<5){
+ s.s[i]+=Math.round(cl(d.value,0,1000));s.n[i]++;if(min(...s.n)>=5)judge()
+ }else if(d.act==='snow'&&mode===12&&!s.n[i]){
+ s.s[i]=cl(Math.round(d.value),0,50000);s.n[i]=1;if(min(...s.n)===1)judge()
+ }else if(d.act==='tour'&&mode===9&&!s.n[i]){
  s.s[i]=Math.round(cl(d.value,0,99999)*100)/100;s.n[i]=1;
  if(s.n[0]&&s.n[1])finish(s.s[0]===s.s[1]?-1:s.s[0]<s.s[1]?0:1)
  }else if(d.act==='hole'&&mode===10&&d.angle===s.n[i]+1&&d.angle<=18){
@@ -1411,7 +1877,7 @@ function receive(d){
  }
  if(d.type==='pose'&&other&&d.v===other.v&&valid3(d.p)&&valid3(d.f)){
  other.p=d.p;other.f=d.f;other.l=valid3(d.l)?d.l:null;other.r=valid3(d.r)?d.r:null;
- if(mode>=9&&linked()&&d.gameId===match.id)readTour(d.tour);if(mode===8&&linked()&&d.gameId===match.id)remoteLane(d.lane);other.motion=d.motion===true;other.tee=valid3(d.tee)?d.tee:null;
+ if(mode>=9&&linked()&&d.gameId===match.id)readTour(d.tour);if(mode===8&&linked()&&d.gameId===match.id)remoteLane(d.lane);other.float=valid3(d.float)?d.float:null;other.motion=d.motion===true;other.tee=valid3(d.tee)?d.tee:null;
  other.tool=other.motion&&d.tool&&valid3(d.tool.p)&&valid3(d.tool.end)&&valid3(d.tool.n)?{p:d.tool.p,end:d.tool.end,n:d.tool.n}:null;
  other.ball=valid3(d.ball)?d.ball:null;other.lift=Number.isFinite(d.lift)?cl(d.lift):0;
  other.pad=Number.isFinite(d.pad)?cl(d.pad,-3.2,3.2):0;
@@ -1442,7 +1908,7 @@ function receive(d){
 function sendPose(){
  if(!paired||!forward||wire?.dataChannel?.bufferedAmount>32000)return;
  let p=session?head:[px,1.68,pz];if(!p)return;
- send({type:'pose',tour:mode>=9?tourState():undefined,gameId:match?.id,lane:mode===8?sendLane():undefined,v:visit,p,f:forward,l:left,r:hand,ball:drib?.p||flight?.o,tee:mode===7?pickBall():null,motion:vrSport(),tool:vrSport()&&tool&&(!flight||mode!==1)?{p:tool.p,end:tool.end,n:tool.n}:null,lift,pad:teamPad,angle:cueAngle});
+ send({type:'pose',float:mode===11?angler.here:null,tour:mode>=9?tourState():undefined,gameId:match?.id,lane:mode===8?sendLane():undefined,v:visit,p,f:forward,l:left,r:hand,ball:drib?.p||flight?.o,tee:mode===7?pickBall():null,motion:vrSport(),tool:vrSport()&&tool&&(!flight||mode!==1)?{p:tool.p,end:tool.end,n:tool.n}:null,lift,pad:teamPad,angle:cueAngle});
  if(!seat&&linked()){
  if(mode===3||mode===7)send({type:'frame',id:match.id,r:round});
  if(mode===4)send({type:'frame',id:match.id,b:balls.map(b=>[b.x,b.z,+!!b.out]),play:rolling})
@@ -1636,7 +2102,7 @@ function soloReset(){restartLanes();
 }
 function soloBot(){return !paired&&botOn&&[1,2,4,5,6].includes(mode)}
 function finishSolo(a,b){cpu.end=(a>b?'You win':a<b?'Bot wins':'Tie')+'  '+a+' – '+b;say(cpu.end+' • Trigger to replay',4)}
-function difficulty(){clearStroke();
+function difficulty(){if(mode===11)return;clearStroke();
  if(paired||!mode)return;
  if(level===2&&![3,7].includes(mode)&&botOn)botOn=false;else {level=botOn?(level+1)%3:0;botOn=true}
  soloReset();resetTour();say(botOn?levels[level]+' bot • New match':'Free practice')
@@ -2005,10 +2471,13 @@ function handGestures(sources,poses){
  for(let k of ['left','right']){
   let p=poses[k],downNow=!!(p?.bare&&p.grip),edge=downNow&&!pinches[k];
   pinches[k]=downNow;
-  if(!edge)continue;if(tuning){if(k===dominant)tuneAction(1,true);else tuneMove(1);continue}
+  if(mode===11&&!menu&&k===dominant&&!downNow&&held&&p?.bare)release();
+ if(!edge)continue;if(shop){if(k===dominant)tackleAction(shopRow);else shopRow=(shopRow+1)%8;continue}
+ if(mode===11&&!menu&&k===dominant){down();continue}
+ if(tuning){if(k===dominant)tuneAction(1,true);else tuneMove(1);continue}
   if(mode===1&&!menu&&!cpu.end&&!match?.end){
  if(poses.left?.grip&&poses.right?.grip){toggle();return}continue}
- if(mode===2&&!menu&&k===dominant&&!flight&&!match?.end){cycleClub();continue}if(k===(dominant==='left'?'right':'left')){if(menu)selected=(selected+1)%12;else toggle();continue}
+ if(mode===2&&!menu&&k===dominant&&!flight&&!match?.end){cycleClub();continue}if(k===(dominant==='left'?'right':'left')){if(menu)selected=(selected+1)%14;else toggle();continue}
   if(menu||!mode||finishText||linked()&&match.end||(mode===3||mode===7)&&round?.done||cpu.end)down()
  }
 }
@@ -2016,6 +2485,10 @@ function handGestures(sources,poses){
 
 function resetRound(){round={x:0,t:0,dir:1,me:0,bot:0,going:false,bx:0,dx:0,streak:0,done:false,rx:0}}
 function enter(m,local=false){
+ if(shop)openTackle(false);
+ if(mode===11){if(shopTex)G.deleteTexture(shopTex);shopTex=null;shopKey='';angler=null}
+ if(mode===12){skier=paceSkier=null;snowOffset=0}
+ $('tackleOpen').hidden=m!==11;
  if(mode>=9){freeExtra();finishText='';player=ghost=fairway=putt=rival=remoteExtra=null}
  
  if(tuning)setTune(false);
@@ -2026,13 +2499,13 @@ function enter(m,local=false){
  if(m===3||m===7)resetRound();
  if(m===4){cueAngle=0;rolling=false;for(let b of balls){b.u=0;b.v=0}if(balls[0].out)resetCue()}
  if(m>=9)startTour();if(paired)joinStation();stance();if(session&&hmd)align();
- $('menu').hidden=true;$('leave').hidden=!m;$('ret').hidden=!!m;$('level').hidden=paired||!m;$('club').hidden=m!==2;$('touch').hidden=!touch||m>1&&m!==9;$('action').hidden=!touch||!m||m===3||m===7||m===5||m===6;
- $('action').textContent=m===9?'Gas':m===6?'Press':'Hold';
+ $('menu').hidden=true;$('leave').hidden=!m;$('ret').hidden=!!m;$('level').hidden=m!==11&&(paired||!m);$('club').hidden=m!==2;$('touch').hidden=!touch||m>1&&m!==9&&m<11;$('action').hidden=!touch||!m||m===3||m===7||m===5||m===6;
+ $('action').textContent=m===11?'Fish':m===12?'Tuck':m===9?'Gas':m===6?'Press':'Hold';
  $('loc').textContent=s[0];$('stats').hidden=!m;
 }
-function option(){if(mode===2)cycleClub();else difficulty()}
-function toggle(){if(tuning){setTune(false);return}clearStroke();menu=!menu;selected=mode;held=false;charge=0;$('menu').hidden=!menu||!!session;$('heading').textContent='Choose a station';$('help').textContent='Select a game to jump in, or walk up to equipment and press E. Use M for this menu and Esc to leave a game.'}
-function nearby(){if(px< -18.65&&pz>8&&pz<17.55)return pz<12.7?9:10;if(px< -14&&pz>16.4)return 8;if(px>2.6&&pz< -16.6)return 2;if(abs(px+4)<8.6&&abs(pz)<15)return 1;if(abs(px-12)<4.85&&abs(pz+3)<8.4)return 7;if(abs(px+18)<3&&abs(pz)<3.5)return 6;if(abs(px-4.8)<2.2&&pz>16.1)return 5;for(let i of [3,4])if(abs(px-spots[i][1])<2.5&&abs(pz-spots[i][2]+2)<3.4)return i;return 0}
+function option(){if(mode===11)cycleBait();else if(mode===2)cycleClub();else difficulty()}
+function toggle(){if(shop){openTackle(false);return}if(tuning){setTune(false);return}clearStroke();menu=!menu;selected=mode;held=false;charge=0;$('menu').hidden=!menu||!!session;$('heading').textContent='Choose a station';$('help').textContent='Select a game to jump in, or walk up to equipment and press E. Use M for this menu and Esc to leave a game.'}
+function nearby(){if(px>18.5&&pz< -11.9&&pz> -16.7)return 11;if(px< -18.65&&pz>8&&pz<17.55)return pz<12.7?9:10;if(px< -14&&pz>16.4)return 8;if(px>2.6&&pz< -16.6)return 2;if(abs(px+4)<8.6&&abs(pz)<15)return 1;if(abs(px-12)<4.85&&abs(pz+3)<8.4)return 7;if(abs(px+18)<3&&abs(pz)<3.5)return 6;if(abs(px-4.8)<2.2&&pz>16.1)return 5;for(let i of [3,4])if(abs(px-spots[i][1])<2.5&&abs(pz-spots[i][2]+2)<3.4)return i;return 0}
 function move(dx,dz){let ok=(x,z)=>abs(x)<22.22&&(abs(z)<20.5||x< -14.3&&x> -21.7&&z>20&&z<40.6)&&!blocks.some(([u,v,w,h])=>abs(x-u)<w&&abs(z-v)<h);if(ok(px+dx,pz))px+=dx;if(ok(px,pz+dz))pz+=dz}
 function predict(){
  let [,l,k]=clubs[clubIndex],v=min(74,(5+69*charge)*gain(2))*k,a=l*.0148+.066,x=v*cos(a),y=v*sin(a),z=0,h=.109;
@@ -2066,7 +2539,12 @@ function guide(){if(mode>=9)return tourGuide();if(!mode&&near>=9)return 'Trigger
  case 6:return vr?'Hold both grips • raise and lower hands together':'Hold to lift   ·   Release to lower   ·   10 reps per set';
  default:return vr?(near?'Trigger to play':'Left stick walk   •   Right stick turn'):''
  }}
-function press(){if(menu){if(session){if(tuning)tuneAction(1,true);else if(selected===11)setTune(true);else enter(selected)}return}if(!mode){if(near)enter(near,true);else if(session)toggle();return}
+function press(){if(shop){tackleAction(shopRow);return}if(menu){if(session){if(tuning)tuneAction(1,true);else if(selected===13)setTune(true);else enter(selected)}return}if(!mode){if(near)enter(near,true);else if(session)toggle();return}
+ if(mode===11){
+ if(linked()&&match.end&&lakeZone()==='dock'){duelAction('again');return}
+ if(linked()&&match.n[seat]>=5&&lakeZone()==='dock'){say('Five caught • Waiting for the other angler');return}
+ lakePress();return
+ }
  if(mode>=9&&!paired&&finishText){resetTour();return}
  if(mode>=9&&paired&&(!linked()||match.end)){multiplayerPress();return}
  if(mode===9&&session||mode===10&&(session||putt.roll||putt.done))return;
@@ -2078,7 +2556,7 @@ function press(){if(menu){if(session){if(tuning)tuneAction(1,true);else if(selec
  if(mode===3||mode===7){if(round.done)resetRound();if(!round.going)serve();return}
  
  held=true;charge=0}
-function release(){if(!held)return;held=false;let p=charge;charge=0;if(mode===10&&!session&&!finishText&&(!paired||linked()&&!match.end))rollPutt(putt,aimGreen,min(8.4,(.26+6.55*p)*gain(10)));if(mode===8&&!session)startRoll(seat,0,(3+9*p)*gain(8),-cur[0]*.08,(keys.ShiftLeft?cur[1]:0)*.004*gain(8,1));if(!session&&mode===5)fireDart(cameraP,mul(ray,min(18,(3+13*p)*gain(5))));if(!session&&mode===1)shoot(p);if(!session&&mode===2)drive(p);if(mode===4){p=cl(p*gain(4));if(paired)duelAction('cue',p,cueAngle);else strike(p)}}
+function release(){if(!held)return;if(mode===11){held=false;if(angler.phase==='ready')castLine();charge=0;return}held=false;let p=charge;charge=0;if(mode===10&&!session&&!finishText&&(!paired||linked()&&!match.end))rollPutt(putt,aimGreen,min(8.4,(.26+6.55*p)*gain(10)));if(mode===8&&!session)startRoll(seat,0,(3+9*p)*gain(8),-cur[0]*.08,(keys.ShiftLeft?cur[1]:0)*.004*gain(8,1));if(!session&&mode===5)fireDart(cameraP,mul(ray,min(18,(3+13*p)*gain(5))));if(!session&&mode===1)shoot(p);if(!session&&mode===2)drive(p);if(mode===4){p=cl(p*gain(4));if(paired)duelAction('cue',p,cueAngle);else strike(p)}}
 function plane(z){let a=session&&hand?hand:cameraP,b=ray,k=(z-a[2])/(b[2]||.00001);return k>0?add(a,b,k):[a[0]+50,0,z]}
 function shotAim(){let r=plane(rim);return [cl(r[0],-12,4),cl(r[1],0,9),rim]}
 function shoot(p){let aim=shotAim(),s=hand||add(add(cameraP,forward,.48),up,-.32),dist=hypot(-4-s[0],rim-s[2]),t=.78+dist*.068,err=max(0,abs(p-.63)-.063)*Math.sign(p-.63);
@@ -2213,17 +2691,22 @@ function props(){
 }
 const hudCanvas=paint(1024,256,()=>{});
 function hud(){if(tuning){tuneHud();return}
- let lines=menu?['STATIONS    /    '+(selected+1)+' of 12',selected===11?'Settings':(selected>=9?'Start ':'')+spots[selected][0],'A next    •    Trigger select    •    B close']:[status(),ttl>0&&!(linked()&&match.end)?info:guide(),paired?'B stations   •   X leave   •   '+roomLabel():mode?'B stations   •   X leave'+([3,7,4,5,6].includes(mode)?'   •   A '+([3,7].includes(mode)?'difficulty':'reset'):''):'B stations    •    Trigger near equipment'];
+ let lines=menu?['STATIONS    /    '+(selected+1)+' of 14',selected===13?'Settings':(selected>=9?'Start ':'')+spots[selected][0],'A next    •    Trigger select    •    B close']:[status(),ttl>0&&!(linked()&&match.end)?info:guide(),paired?'B stations   •   X leave   •   '+roomLabel():mode?'B stations   •   X leave'+([3,7,4,5,6].includes(mode)?'   •   A '+([3,7].includes(mode)?'difficulty':'reset'):''):'B stations    •    Trigger near equipment'];
  if(!menu&&!paired&&mode)lines[2]='B stations • X exit • '+(mode===2?'A club • stick click bot':'A difficulty');
  if(jointMode){let which=dominant==='left'?'Right':'Left';lines[2]=which+' pinch '+(menu?'next':'stations')+' • '+dominant+' pinch select'}
  if(jointMode&&!menu&&mode===1)lines[2]='Pinch to gather • Pinch both for stations';
  else if(!jointMode&&vrSport()&&!menu)lines[2]='Y swap • B stations • '+(mode===2?'A club • stick click bot':paired?'X exit':'A bot • X exit');
+ if(!menu&&mode===11)lines[2]=jointMode?'Pinch cast • Free pinch stations':'A bait • Y tackle • B stations • X warehouse';
+ if(!menu&&mode===12)lines[2]='B stations • X lake • Right stick spins skis';
  if(!menu&&mode===9)lines[2]='Right stick click recover • B stations • X exit';
  if(menu&&!jointMode)lines[2]='A next • Trigger select • Left click settings • B close';
  let id=lines.join('/')+Math.round(charge*40)+held;if(id!==lastUI){lastUI=id;let a=hudCanvas.getContext('2d'),w=1024,h=256;
  a.fillStyle='#0b1f37';a.fillRect(0,0,w,h);a.textAlign='center';
  lines.forEach((s,i)=>{a.fillStyle=i===1?'white':'#9edfff';a.font='bold '+(i===1&&menu?66:i===2?32:41)+'px Arial';a.fillText(s,512,56+i*76,974)});
- if(held&&mode!==6&&mode!==9){a.fillStyle='#53748a';a.fillRect(100,149,824,16);a.fillStyle='#a1e4ff';a.fillRect(100,149,824*charge,16);if(mode===1){a.fillStyle='#99ed55';a.fillRect(570,148,99,18)}}
+ if(mode===11&&!menu&&angler.phase==='fight'){
+ a.fillStyle='#425770';a.fillRect(100,148,824,18);a.fillStyle='#ff7760';a.fillRect(748,148,176,18);
+ a.fillStyle=angler.tension>.72?'#ffbe61':'#64ffd3';a.fillRect(100,148,824*angler.tension,18)
+ }else if(held&&mode!==6&&mode!==9&&mode!==12&&(mode!==11||angler.phase==='ready')){a.fillStyle='#53748a';a.fillRect(100,149,824,16);a.fillStyle='#a1e4ff';a.fillRect(100,149,824*charge,16);if(mode===1){a.fillStyle='#99ed55';a.fillRect(570,148,99,18)}}
  vrUI=tex(hudCanvas,vrUI)}
  let p=add(add(head,look,1.23),vertical,menu?0:.565);panel(p,mul(right,1.27),mul(vertical,-.3175));flush(vrUI,4)
 }
@@ -2231,8 +2714,8 @@ function htmlUI(){
  let show=(n,v)=>$(n).hidden=!v,put=(n,v)=>{if($(n).textContent!==v)$(n).textContent=v}
  if(!mode){put('loc',near?spots[near][0]:'Free roam');show('play',near);if(near)put('play',(touch?'':'E  ·  ')+(near>=9?'Start ':'Play ')+spots[near][0])}else{show('play',false);put('stats',status())}
  let note=ttl>0?info:mobileJoinHint();
- show('msg',!!note);if(note)put('msg',note);show('power',held&&mode!==6&&mode!==9);show('zone',mode===1);$('bar').style.width=(charge*100)+'%';
- put('level',botOn||[3,7].includes(mode)?levels[level]+' bot':'Practice');put('club',clubName());
+ show('msg',!!note);if(note)put('msg',note);show('power',mode===11&&angler.phase==='fight'||held&&mode!==6&&mode!==9&&mode!==12&&(mode!==11||angler.phase==='ready'));show('zone',mode===1);$('bar').style.width=(charge*100)+'%';
+ put('level',mode===11?'Change bait':botOn||[3,7].includes(mode)?levels[level]+' bot':'Practice');put('club',clubName());
  let v=mode?guide():touch?'Left pad to walk   ·   Drag to look':'<span><kbd>W A S D</kbd> Move</span><span><kbd>Drag</kbd> Look</span><span><kbd>Shift</kbd> Run</span><span><kbd>M</kbd> Stations</span>';
  if($('controls').dataset.v!==v){$('controls').dataset.v=v;$('controls').innerHTML=v}
 }
@@ -2262,7 +2745,7 @@ function basis(){right=[cos(yaw),0,sin(yaw)];forward=[sin(yaw)*cos(pitch),sin(pi
 function desktop(t){if(session)return;requestAnimationFrame(desktop);
  let dt=elapsed(t),a=innerWidth/innerHeight,f=1.55*max(1,.74/a),d=min(devicePixelRatio,1.7,Math.sqrt(2621440/(innerWidth*innerHeight)))*viewScales[tier];
  if(C.width!==Math.round(innerWidth*d)||C.height!==Math.round(innerHeight*d)){C.width=Math.round(innerWidth*d);C.height=Math.round(innerHeight*d)}
- walk(dt);if(mode===9)kartView();basis();cameraP=[px,mode===9?1.055:mode===10?1.68+(putt.roll?0:hill(putt.d)):1.68,pz];
+ walk(dt);if(mode===9)kartView();if(mode===12)skiView();basis();cameraP=[px,mode===12?skier.y+1.56:mode===9?1.055:mode===10?1.68+(putt.roll?0:hill(putt.d)):1.68,pz];
  if(mode===4){cameraP=[9,3.94,13.6];pitch=-1.39;yaw=0;basis()}
  if(mode===5)f=2.28;if(mode===10)f=1.37;
  ray=unit(add(add(forward,right,cur[0]*a/f),vertical,cur[1]/f));update(dt);
@@ -2271,7 +2754,7 @@ function desktop(t){if(session)return;requestAnimationFrame(desktop);
 }
 function cursor(e){cur=[2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight]}
 C.oncontextmenu=e=>e.preventDefault();
-C.onpointerdown=e=>{C.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,look:!mode||mode===1&&e.button===2};if(mode&&!drag.look){cursor(e);if(!touch||[3,5,6,7].includes(mode))down()}}
+C.onpointerdown=e=>{C.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,look:!mode||(mode===1||mode===11)&&e.button===2};if(mode&&!drag.look){cursor(e);if(!touch||[3,5,6,7].includes(mode))down()}}
 C.onpointermove=e=>{if(menu)return;if(drag&&e.pointerId===drag.id&&drag.look){yaw-=(e.clientX-drag.x)*.004;pitch=cl(pitch+(e.clientY-drag.y)*.004,-1.4,1.4);drag.x=e.clientX;drag.y=e.clientY;cur=[0,0]}
  else if(mode===10&&!putt.roll&&!putt.done&&drag){aimGreen+=e.movementX*.004*gain(10,1);positionPutt()}
  else if(mode===4){if(linked()&&match.turn!==seat)return;if(!rolling&&!held)cueAngle+=gain(4,1)*e.movementX*.005;else if(!rolling)cueAngle+=gain(4,1)*e.movementX*.001}
@@ -2280,15 +2763,17 @@ C.onpointercancel=C.onpointerup=e=>{if(drag&&drag.id===e.pointerId){drag=null;re
 $('action').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);down()};$('action').onpointerup=$('action').onpointercancel=release;
 let pad=$('touch');pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)};pad.onpointermove=e=>{if(!pad.hasPointerCapture(e.pointerId))return;let b=pad.getBoundingClientRect();joy=[cl((e.clientX-b.left-48)/37,-1,1),cl((e.clientY-b.top-48)/37,-1,1)];pad.firstElementChild.style.transform='translate('+joy[0]*26+'px,'+joy[1]*26+'px)'};pad.onpointerup=pad.onpointercancel=()=>{joy=[0,0];pad.firstElementChild.style.transform='none'}
 onkeydown=e=>{if(session||e.repeat)return;
+ if(shop){if(e.code==='Escape'||e.code==='KeyF')openTackle(false);return}
+ if(!menu&&room.hidden&&mode===11&&e.code==='KeyF'){openTackle(true);return}
  if(room.hidden&&e.code==='KeyP'){setTune(!tuning);return}
  if(tuning){if(e.code==='Escape')setTune(false);return}
- if(!room.hidden){if(e.code==='Escape')roomOpen(false);if(e.code==='Enter'&&e.target===codeInput&&!peer)openRoom(true);return}keys[e.code]=true;if(e.code==='Escape'){if(menu)toggle();else if(mode)leave();return}if(e.code==='KeyM'){toggle();return}if(menu)return;if(e.code==='KeyE'&&!mode&&near)enter(near,true);
- if(e.code==='Space'){e.preventDefault();down()}if(e.code==='KeyQ')option();if(e.code==='KeyR'){if(mode===9)placeKart(player);else difficulty()};if(/^Digit[0-9]$/.test(e.code))enter(+e.code.slice(-1));if(e.code==='KeyG')enter(10)}
+ if(!room.hidden){if(e.code==='Escape')roomOpen(false);if(e.code==='Enter'&&e.target===codeInput&&!peer)openRoom(true);return}keys[e.code]=true;if(e.code==='Escape'){if(menu||shop)toggle();else if(mode)leave();return}if(e.code==='KeyM'){toggle();return}if(menu)return;if(e.code==='KeyE'&&!mode&&near)enter(near,true);
+ if(e.code==='Space'){e.preventDefault();down()}if(e.code==='KeyQ'&&mode!==12)option();if(e.code==='KeyR'&&mode!==11){if(mode===9)placeKart(player);else difficulty()};if(/^Digit[0-9]$/.test(e.code))enter(+e.code.slice(-1));if(e.code==='KeyG')enter(10);if(e.code==='KeyL')enter(11);if(e.code==='KeyK')enter(12)}
 onkeyup=e=>{keys[e.code]=false;if(e.code==='Space')release()};onblur=()=>{keys={};held=false;drag=null;joy=[0,0]}
-function leave(){if(mode>=9){
- let s=spots[mode];enter(0);px=s[1];pz=s[2];yaw=PI/2;pitch=0;if(session&&hmd)align();return}
+function leave(){if(mode===12){enter(11);return}if(mode>=9){
+ let s=spots[mode];enter(0);px=s[1];pz=s[2];yaw=s[1]>0?-PI/2:PI/2;pitch=0;if(session&&hmd)align();return}
  let x=px,z=pz,a=yaw,o=origin;enter(0);px=x;pz=z;yaw=a;origin=o;pitch=0}
-$('map').onclick=toggle;$('close').onclick=toggle;$('play').onclick=()=>enter(near,true);$('leave').onclick=leave;$('level').onclick=difficulty;$('club').onclick=()=>cycleClub();
+$('map').onclick=toggle;$('close').onclick=toggle;$('play').onclick=()=>enter(near,true);$('leave').onclick=leave;$('level').onclick=()=>mode===11?cycleBait():difficulty();$('tackleOpen').onclick=()=>openTackle(true);$('club').onclick=()=>cycleClub();
 spots.forEach(([s],i)=>{let b=document.createElement('button');b.innerHTML='<b>'+String(i).padStart(2,'0')+'</b>'+(i>=9?'Start ':'')+s;b.onclick=()=>enter(i);$('spots').appendChild(b)})
 
 let inputs={},origin=[0,0,0];
@@ -2302,20 +2787,21 @@ function xr(t,frame){
  for(let input of session.inputSources){let k=input.handedness;if(k!=='left'&&k!=='right')continue;
  let trackedPose=getPose(frame,input);if(!trackedPose)continue;
  sources[k]=input;tracked[k]=trackedPose;inputs[k]=input.gamepad;poses[k]=frame.getPose(input.targetRaySpace,ref)?.transform.matrix;if(k===(vrSport()?dominant:'right'))activeHand=input}
- if(mode===9){wheelFrame(tracked);kartView()}let a=inputs.left?.axes,b=inputs.right?.axes,dead=v=>abs(v||0)<.18?0:v,stick=dead(b?.[2]);
+ if(mode===12){origin[1]=eyeFloor-skier.y;skiView()}if(mode===9){wheelFrame(tracked);kartView()}let a=inputs.left?.axes,b=inputs.right?.axes,dead=v=>abs(v||0)<.18?0:v,stick=dead(b?.[2]);
  joy=[dead(a?.[2]),dead(a?.[3])];if(!menu&&mode===4&&!rolling&&(!linked()||match.turn===seat))cueAngle+=gain(4,1)*stick*dt*(held?.36:2.1);
- else if(!menu&&(!mode||mode===1||mode===7)&&abs(stick)>.72&&!snap){yaw+=Math.sign(stick)*PI/6;clearStroke()}
+ else if(!menu&&(!mode||mode===1||mode===7||mode===11&&!shop&&angler.phase==='ready')&&abs(stick)>.72&&!snap){yaw+=Math.sign(stick)*PI/6;clearStroke()}
  if(mode===2&&!menu&&!snap&&abs(stick)>.72)cycleClub(Math.sign(stick));snap=abs(stick)>.48;look=mul(rotate(v3(m,8)),-1);walk(dt);head=cameraP=position(m);right=rotate(v3(m,0));vertical=rotate(v3(m,4));forward=look;
  hand=poses.right?position(poses.right):null;left=poses.left?position(poses.left):null;ray=poses.right?mul(rotate(v3(poses.right,8)),-1):look;
  if(vrSport()){
  if(tracked.right)hand=add([px,0,pz],rotate(sub(tracked.right.p,origin)));
  if(tracked.left)left=add([px,0,pz],rotate(sub(tracked.left.p,origin)))}
  function input(name,k,i,fn,end){let v=!sources[k]?.hand&&!!inputs[k]?.buttons[i]?.pressed;if(v&&!vrButtons[name])fn();if(!v&&vrButtons[name])end?.();vrButtons[name]=v}
- input('tune','left',3,()=>setTune(!tuning));
+ input('tune','left',3,()=>{if(!shop)setTune(!tuning)});
+ if(shop){let axis=dead(b?.[3]),step=abs(axis)>.56?Math.sign(axis):0;if(step&&step!==shopStick)shopRow=(shopRow+8+step)%8;shopStick=step}
  if(tuning)tuneStick(stick,dead(b?.[3]),t);
- input('bot','right',3,()=>{if(!menu&&mode===2)difficulty();else if(!menu&&mode===9)placeKart(player)});input('B','right',5,toggle);input('X','left',4,()=>{if(menu)toggle();else if(mode)leave()});
- input('A','right',4,()=>{if(tuning)tuneMove(1);else if(menu)selected=(selected+1)%12;else option()});
- input('Y','left',5,()=>{if(tuning)tuneMove(-1);else if(menu)selected=(selected+11)%12;else if(vrSport())switchSide();else toggle()});
+ input('bot','right',3,()=>{if(!menu&&mode===2)difficulty();else if(!menu&&mode===9)placeKart(player)});input('B','right',5,toggle);input('X','left',4,()=>{if(menu||shop)toggle();else if(mode)leave()});
+ input('A','right',4,()=>{if(shop)shopRow=(shopRow+1)%8;else if(tuning)tuneMove(1);else if(menu)selected=(selected+1)%14;else option()});
+ input('Y','left',5,()=>{if(mode===11&&!menu)openTackle(!shop);else if(tuning)tuneMove(-1);else if(menu)selected=(selected+13)%14;else if(vrSport())switchSide();else toggle()});
  handGestures(sources,tracked);
  input('fire','right',0,down,release);
  if(mode===1&&!menu)handsFrame(tracked,t);
@@ -2330,7 +2816,7 @@ $('enter').onclick=async()=>{
  try{
  if(!navigator.xr)throw Error('WebXR unavailable');beep(400,.06,.01);
  let s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']});
- session=s;s.addEventListener('end',()=>{session=null;if(tuning)setTune(false);clearStroke();jointMode=false;pinches={};hand=left=hmd=null;vrButtons={};inputs={};menu=false;let i=mode;if(!paired)enter(i);else{held=false;if(i===9)seatOffset=0;if(i===10)positionPutt();if(i===4)yaw=0;if(i===2){px=bay;pz=spots[2][2];yaw=0}}requestAnimationFrame(desktop)});
+ session=s;s.addEventListener('end',()=>{session=null;if(shop)openTackle(false);if(tuning)setTune(false);clearStroke();jointMode=false;pinches={};hand=left=hmd=null;vrButtons={};inputs={};menu=false;let i=mode;if(!paired)enter(i);else{held=false;if(i===9)seatOffset=0;if(i===10)positionPutt();if(i===4)yaw=0;if(i===2){px=bay;pz=spots[2][2];yaw=0}}requestAnimationFrame(desktop)});
  if(G.makeXRCompatible)await G.makeXRCompatible();
  layer=new XRWebGLLayer(s,G,{framebufferScaleFactor:.85,antialias:true});s.updateRenderState({baseLayer:layer,depthNear:.04,depthFar:500});
  try{ref=await s.requestReferenceSpace('local-floor')}catch{ref=await s.requestReferenceSpace('local')}
