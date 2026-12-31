@@ -75,6 +75,10 @@ void main(){
    float bounce=.66+.34*smoothstep(-.12,1.6,world.y);
    float skylight=smoothstep(4.,9.,world.y);
    col*=mix(vec3(bounce,bounce,bounce+.025),vec3(1.07,1.10,1.14),skylight*.54);
+ if(world.y<10.6&&abs(world.x)<23.&&world.z<21.){
+ float dist=abs(fract((world.x+world.z*.18)/6.+.5)-.5);
+ col*=vec3(1.02,1.,.97)*(.89+.21*(1.-smoothstep(.0,.45,dist)));
+ }
  }
 }`);
 shader(G.FRAGMENT_SHADER,`precision highp float;
@@ -102,7 +106,13 @@ void main(){
   }
   if(kind==1.||kind==8.||kind==15.){
    vec3 light=texture2D(lightMap,world.xz/vec2(46.,42.)+.5).rgb;
-   color*=light*1.38;
+   color*=light*1.45;
+   if(detail>.5&&kind==8.){
+    vec3 V=world-eye;
+    float f=clamp(1.-eye.y/max(.1,length(V)),0.,1.);
+    vec2 rc=abs(fract((world.xz+V.xz*(8.45/max(.4,eye.y)))/6.+.5)-.5);
+    color+=vec3(.095,.115,.14)*f*f*(.45+1./(1.+36.*rc.x*rc.x+9.*rc.y*rc.y));
+   }
    if(kind==1.&&detail>.5){
     vec3 v=world-eye;
     vec2 reflection=world.xz+v.xz*(8.45/max(.4,eye.y));
@@ -111,7 +121,7 @@ void main(){
     float fade=1.-smoothstep(18.,25.,max(abs(reflection.x),abs(reflection.y)));
     float lightStrip=(.12/(1.+a*3.)+.09*(1.-smoothstep(.18,1.,a)))*fade;
     color+=vec3(.87,.94,1.)*lightStrip;
-    color+=vec3(.13,.098,.054)*smoothstep(.76,.98,light.r)*fade;
+    color+=vec3(.088,.071,.041)*smoothstep(.76,.98,light.r)*fade;
     float sheen=1.-min(1.,eye.y/max(.1,length(v)));
     color=mix(color,vec3(.8,.9,1.),.13*sheen*sheen);
    }
@@ -139,9 +149,12 @@ void main(){
    color*=.66+.34*smoothstep(1.88,3.25,max(abs(world.x),-world.z-1.42));
   }
 
+  if(kind==5.&&st.y<.24)color=mix(vec3(.64,.81,.96),color,smoothstep(.0,.24,st.y));
   if(kind==2.&&detail>.5){
  vec2 loc=abs(fract(vec2(world.x+world.z,world.y)/6.+.5)-.5);
- color*=.92+.15*(1.-smoothstep(.04,.5,loc.x))+.095*(1.-smoothstep(.0,.47,loc.y));
+ color*=.74+.25*(1.-smoothstep(.04,.5,loc.x))+.17*(1.-smoothstep(.0,.47,loc.y));
+ float roof=1.-smoothstep(8.56,10.58,world.y);
+ color*=mix(vec3(.54,.59,.64),vec3(1.22,1.18,1.12),roof);
  }
  if(kind==2.)color*=.63+.37*smoothstep(0.,3.,world.y)+.15*smoothstep(4.,7.,world.y);
   if(kind==9.)color*=.84+.16*smoothstep(0.,10.,-world.z-20.);
@@ -192,7 +205,27 @@ function adapt(t){
 }
 const packed=new Map();
 
+// Bake directional silhouettes once, before uploading the hall light map.
+let shadowCanvas=paint(1024,1024,a=>{a.scale(1024/46,1024/42);a.translate(23,21)});
+function castHall(data){
+ let a=shadowCanvas.getContext('2d');a.beginPath();a.fillStyle='#000';
+ for(let j=0;j<data.length;j+=24){
+ let y=data[j+1],v=data[j+9],w=data[j+17];
+ if(max(y,v,w)>8.1||max(y,v,w)<.084||abs(data[j+2])>20.33||abs(data[j])>22.3)continue;
+ let x=data[j]+y*1.21,z=data[j+2]+y*.59;
+ let x1=data[j+8]+v*1.21,z1=data[j+10]+v*.59;
+ let x2=data[j+16]+w*1.21,z2=data[j+18]+w*.59;
+ let cross=(x1-x)*(z2-z)-(z1-z)*(x2-x);
+ if(abs(cross)<.0012)continue;
+ a.moveTo(x,z);
+ if(cross>0){a.lineTo(x1,z1);a.lineTo(x2,z2)}else{a.lineTo(x2,z2);a.lineTo(x1,z1)}
+ a.closePath()
+ }
+ a.fill()
+}
 function mesh(t,k,b){
+ if(shadowCanvas&&baking&&k===0)castHall(data);
+
  let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<data.length;i+=8)for(let j=0;j<3;j++){let v=data[i+j];if(v<lo[j])lo[j]=v;if(v>hi[j])hi[j]=v}
  let center=lo.map((x,i)=>(x+hi[i])*.5),half=hi.map((x,i)=>x-center[i]);
@@ -231,6 +264,7 @@ function render(m,p){
  makePlanes(m);let prevT=null,prevK=-1,prevM=null;
  for(let list of [world,dynamic])for(let e of list){
  let [b,n,t,k,c,h,a,spin]=e;
+ if((e.baseOnly&&snowPhase!=='base')||(e.trim&&!tier))continue;
  if(!tier&&k===10&&n>12)continue; if(k!==4&&!e.hull&&!visible(c,h,a))continue;
  if(e.hull)G.uniform3fv(hullU,[cos(boat.heading),sin(boat.heading),1]);
  if(k===4)G.disable(G.DEPTH_TEST);
@@ -294,7 +328,7 @@ const leatherMesh=[18,32].map(n=>{
 function bakeLights(){
  let c=paint(1024,1024,(a,w,h)=>{
  a.scale(w/46,h/42);a.translate(23,21);
- a.fillStyle='#8c959e';a.fillRect(-23,-21,46,42);
+ a.fillStyle='#717e89';a.fillRect(-23,-21,46,42);
  function pool(x,z,rx,rz,tone){
   a.save();a.translate(x,z);a.scale(rx,rz);
   let g=a.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,tone);g.addColorStop(1,'#0000');a.fillStyle=g;a.fillRect(-1,-1,2,2);a.restore()
@@ -303,10 +337,10 @@ function bakeLights(){
  for(let z=-18;z<=18;z+=6)for(let x=-18;x<=18;x+=6)pool(x,z,5.8,5.8,'#fff3db24');
  pool(-4,0,11,17,'#ffd39b13');pool(12,-20,13,8,'#bbecff4a');
  for(let x of [9,16])pool(x,12.5,4.7,4.7,'#ffcd943e');
- a.save();a.transform(1,.39,-.24,1,-12,0);
- for(let z=-22;z<24;z+=6){
-  let g=a.createLinearGradient(-5,0,10,0);g.addColorStop(0,'#ffdb9900');g.addColorStop(.22,'#ffe3a939');g.addColorStop(.88,'#ffe7bc30');g.addColorStop(1,'#ffdda000');
-  a.fillStyle=g;for(let i=0;i<6;i++)for(let j=0;j<2;j++)a.fillRect(-5+7.57*j,z+i*.935,7.37,.844)
+ a.save();a.transform(1,.46,0,1,-13,0);
+ for(let z=-30;z<24;z+=6){
+  let g=a.createLinearGradient(-5,0,10,0);g.addColorStop(0,'#ffdb9900');g.addColorStop(.22,'#ffe1ac51');g.addColorStop(.88,'#ffe7bc30');g.addColorStop(1,'#ffdda000');
+  a.fillStyle=g;for(let i=0;i<6;i++)for(let j=0;j<2;j++)a.fillRect(-5+7.57*j,z+i*.98,7.37,.886)
  }
  a.restore();a.globalCompositeOperation='source-over';
  for(let [x,z,hx,hz] of blocks){
@@ -319,6 +353,11 @@ function bakeLights(){
   pool(-4,s*15.6,1.9,1.8,'#06102695')
  }
  pool(12,-3.03,5,.28,'#091c304f');
+ for(let x of [9,16])for(let side of [-1,1])for(let s of [-1,1])pool(x+.59*side,(x===9?13:12)+1.02*s,.31,.26,'#010918ad');
+ for(let z of [-12,0,12])for(let x of [-13.7,4.95])if(x<0||z!==12)pool(x,z,.98,1.21,'#071326d0');
+ a.save();a.setTransform(1,0,0,1,0,0);
+ a.globalAlpha=.21;a.filter='blur(4px)';a.drawImage(shadowCanvas,0,0);a.filter='none';a.globalAlpha=.19;a.drawImage(shadowCanvas,0,0);a.restore();
+ shadowCanvas=null;
  });
  G.activeTexture(G.TEXTURE1);hallLight=tex(c);G.uniform1i(U('lightMap'),1);G.activeTexture(G.TEXTURE0)
 }
@@ -393,12 +432,24 @@ function rod(a,b,r,c,n=8,r2=r){let v=unit(sub(b,a)),u=unit(cross(v,abs(v[1])>.94
 for(let i=1;i<=n;i++){let j=T*i/n,k=add(mul(u,cos(j)),w,sin(j)),s=add(a,k,r),t=add(b,k,r2);quad(p,q,t,s,c,.8+.18*k[1]-.13*k[0]-.06*k[2]);tri(a,p,s,c,.88-v[1]*.16);tri(b,q,t,c,.88+v[1]*.16);p=s;q=t}}
 const navy=0x11263e,black=0x121d2a,metal=0x455668,silver=0xa5bed0,blue=0x6cb5ea,ice=0xe5f8ff,orange=0xff6323,gold=0xffb252,green=0x39ca97,W=0xffffff;
 let blocks=[];function block(x,z,w,d){blocks.push([x,z,w/2+.21,d/2+.21])}
-function label(txt,w,h,bg='#10263f',fg='#effaff'){let n=txt.endsWith(' YD')||txt.length<=2?256:1024;return tex(paint(n,n/4,(a,x,y)=>{a.scale(n/1024,n/1024);a.fillStyle=bg;a.fillRect(0,0,1024,256);a.fillStyle=fg;for(let j of [6,246])a.fillRect(8,j,1008,3);a.fillStyle=fg;a.font='italic bold 128px Arial';a.textAlign='center';let m=a.measureText(txt),sy=154/(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent);a.save();a.translate(512,51+m.actualBoundingBoxAscent*sy);a.scale(min(3,930/m.width),sy);a.fillText(txt,0,0);a.restore()}))}
+function label(txt,w,h,bg='#10263f',fg='#effaff'){let n=txt.endsWith(' YD')||txt.length<=2?256:1024;return tex(paint(n,n/4,(a,x,y)=>{a.scale(n/1024,n/1024);a.fillStyle=bg;a.fillRect(0,0,1024,256);a.fillStyle=fg;a.fillStyle='#ffffff18';a.fillRect(0,0,1024,12);a.fillStyle='#00000050';a.fillRect(0,240,1024,16);
+ a.fillStyle=fg;for(let i of [0,1])for(let k=0;k<3;k++){
+ let u=i?943:20;
+ a.beginPath();a.moveTo(u+k*17,153);a.lineTo(u+k*17+12,110);a.lineTo(u+k*17+23,110);a.lineTo(u+k*17+11,153);a.fill()
+ }a.fillStyle=fg;a.font='900 128px sans-serif';a.textAlign='center';let m=a.measureText(txt),sy=154/(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent);a.save();a.translate(512,51+m.actualBoundingBoxAscent*sy);a.scale(min(2.3,818/m.width),sy*.9);a.fillText(txt,0,0);a.restore()}))}
 function sign(txt,x,y,z,w,h,dir=0,bg,fg){flush();panel([x,y,z],[w*cos(dir),0,w*sin(dir)],[0,-h,0]);flush(label(txt,w,h,bg,fg),3)}
 function floor(x,z,w,d,y,c){panel([x,y,z],[w,0,0],[0,0,d],c)}
 function disk(x,y,z,r,c,n=48){for(let i=0;i<n;i++){let p=a=>[x+cos(a)*r,y,z+sin(a)*r];tri([x,y,z],p(T*i/n),p(T*(i+1)/n),c)}}
 function noise(col,step){return tex(paint(512,512,a=>{a.fillStyle=col;a.fillRect(0,0,512,512);for(let i=0;i<35000;i++){a.fillStyle=i%2?'#ffffff0c':'#0000000d';a.fillRect(rand()*512,rand()*512,2,2)}a.strokeStyle='#07142766';a.lineWidth=2;if(step<1024)for(let i=0;i<512;i+=step)a.strokeRect(i,0,step,512)}),null,true)}
-const rubber=noise('#364657',128),wall=noise('#35485e',16);
+const rubber=noise('#364657',128),wall=tex(paint(512,512,a=>{
+ for(let i=0;i<32;i++){
+ let x=i*16,g=a.createLinearGradient(x,0,x+16,0);
+ for(let [t,c] of [[0,'#38424d'],[.14,'#889299'],[.24,'#77848c'],[.84,'#697680'],[1,'#333f48']])g.addColorStop(t,c);
+ a.fillStyle=g;a.fillRect(x,0,16,512)
+ }
+ for(let j=0;j<12000;j++){a.fillStyle=j%2?'#fcffff10':'#02020415';a.fillRect(rand()*512,rand()*512,1,4)}
+ for(let y of [0,255,510]){a.fillStyle='#283342aa';a.fillRect(0,y,512,2);for(let x=6;x<512;x+=32)a.fillRect(x,y+5,2,2)}
+}),null,true);
 
 panel([0,10.6,0],[46,0,0],[0,0,42],0xa7b8ca,.65,9,8);flush(wall,2);
 for(let s of [-1,1]){
@@ -406,8 +457,8 @@ panel([23*s,5.3,0],[0,0,42],[0,-10.6,0],W,1,8,2);
 panel([s==1?4:-10.5,5.3,s*21],[s==1?38:25,0,0],[0,-10.6,0],W,1,8,2)}
 panel([12.5,8.2,-21],[21,0,0],[0,-4.8,0],W,1,4,1);flush(wall,2)
 for(let s of [-1,1]){
-for(let z=-18;z<=18;z+=6){
-box(22.86*s,5,z, .23,10.2,.23,black);box(22.83*s,7.45,z+2.9,.08,2.15,5.64,0xbce6ff);
+for(let z=-18;z<18;z+=6){
+box(22.86*s,5,z, .23,10.2,.23,black);
 for(let j=1;j<6;j++)box(22.76*s,7.45,z+j,.09,2.24,.067,metal);
 box(22.75*s,7.45,z+2.9,.13,.08,5.66,metal)}
 box(22.8*s,1.4,0,.25,2.8,42,navy);box(22.62*s,2.83,0,.1,.09,42,blue);box(22.59*s,2.98,0,.07,.032,42,ice);
@@ -660,7 +711,84 @@ for(let j=0;j<13;j++)box(22.04,1.2,-16.23+.305*j,.14,2.4,.286,0x895634);
 sign('OUTDOORS',21.93,2.91,-14.4,3.94,.94,PI/2,'#0d413f','#9bffde');
 sign('LAKE   +   SKI',21.93,1.42,-14.4,3.24,.69,PI/2);
 floor(20.87,-14.4,2.41,4,.021,0x166459);block(22.19,-14.4,.47,4.2);
-flush();pano();bakeLights();glassAndGlow();
+// Daylight behind the steel mullions. One baked texture across all clerestory bays.
+function clerestory(){
+ const panes=tex(paint(1024,256,(a,w,h)=>{
+ let g=a.createLinearGradient(0,0,0,h);
+ for(let [k,c] of [[0,'#79afd8'],[.46,'#e0eeef'],[.77,'#ffeac7'],[1,'#d6dcde']])g.addColorStop(k,c);
+ a.fillStyle=g;a.fillRect(0,0,w,h);
+ for(let j=0;j<2;j++){
+ a.fillStyle=j?'#7691a4':'#a1b3c3';a.beginPath();a.moveTo(0,h);
+ for(let x=0;x<=w;x+=4)a.lineTo(x,135+44*j+29*sin(x*.016+j)+14*sin(x*.043+j)+rand()*9);
+ a.lineTo(w,h);a.fill()
+ }
+ for(let x=0;x<w;x+=6){
+ let y=231+sin(x*.034)*10-rand()*21;a.fillStyle='#526e7c';
+ a.beginPath();a.moveTo(x-10,h);a.lineTo(x,y-24*rand());a.lineTo(x+12,h);a.fill()
+ }
+ for(let i=0;i<6;i++){
+ let x=i*w/6;a.fillStyle=i%2?'#d3ebff19':'#ffffdd2b';a.fillRect(x,0,w/6,h);
+ a.strokeStyle='#304057aa';a.lineWidth=6;a.strokeRect(x,1,w/6,h);
+ }
+ let sun=a.createRadialGradient(323,118,2,323,118,451);
+ sun.addColorStop(0,'#fffceb');sun.addColorStop(.24,'#fff4ca90');sun.addColorStop(1,'#fffadd00');a.fillStyle=sun;a.fillRect(0,0,w,h)
+ }));
+ for(let s of [-1,1])for(let z=-18;z<18;z+=6)panel([22.77*s,7.45,z+2.9],[0,0,5.64],[0,-2.15,0],W,1.08);
+ flush(panes,3);
+}
+function structure(){
+ // Suspended supply ducts, steel collars, return grilles and copper service lines.
+ for(let x of [-15.8,8.25,20.5]){
+ rod([x,8.1,-20.8],[x,8.1,20.7],.383,0x95a6b0,14);
+ for(let i=-20;i<=20;i+=2){
+ rod([x,8.1,i],[x,8.1,i+.059],.398,0x505e64,10);
+ if(i%4===0){
+ box(x,7.76,i,.55,.21,.85,metal);
+ for(let j=-2;j<=2;j++)box(x,7.635,i+j*.143,.54,.05,.059,silver);
+ for(let s of [-1,1])box(x+s*.399,8.57,i,.031,1.47,.054,metal)
+ }
+ }
+ box(x-.83,8.17,0,.082,.082,41.6,0xaf5338);
+ flush()
+ }
+ for(let s of [-1,1]){
+ for(let z=-18;z<18;z+=6){
+ box(22.57*s,6.28,z+2.9,.55,.132,5.84,metal);
+ box(22.6*s,8.62,z+2.9,.38,.15,5.84,navy);
+ box(22.56*s,6.19,z+2.9,.44,.041,5.69,0xe6f6ff)
+ }
+ for(let y of [.12,2.67])box(22.57*s,y,0,.16,.105,41.8,metal)
+ }
+ for(let z of [-12,0,12])for(let x of [-13.7,4.95]){
+ if(x>0&&z===12)continue;
+ for(let s of [-1,1]){
+ box(x,5.23,z+s*.21,.46,7.19,.037,0x647686);
+ rod([x,7.14,z],[x+s*1.86,8.89,z],.09,metal,4);
+ box(x,1.67,z+s*.12,.548,.046,.255,ice);
+ for(let i of [-1,1])for(let y of [1.91,2.07,6.94,7.09])box(x+.153*i,y,z+s*.235,.05,.051,.035,silver)
+ }
+ box(x,.09,z,.575,.17,.625,black)
+ }
+ flush();
+ // Slatted acoustic panels and perimeter kick plates.
+ let boards=tex(paint(512,512,a=>{
+ a.fillStyle='#32251f';a.fillRect(0,0,512,512);
+ for(let i=0;i<32;i++){
+ let x=i*16;a.fillStyle='hsl('+(24+rand()*6)+',37%,'+(34+rand()*15)+'%)';a.fillRect(x,0,13,512);
+ a.fillStyle='#ffdf9977';a.fillRect(x,0,1.3,512);
+ for(let j=0;j<46;j++){a.fillStyle=rand()<.5?'#ffd99a24':'#34160620';a.fillRect(x+rand()*12,rand()*512,.9,rand()*96)}
+ }
+ let g=a.createLinearGradient(0,0,0,512);g.addColorStop(0,'#170e0bc4');g.addColorStop(.15,'#00000000');g.addColorStop(.8,'#00000014');g.addColorStop(1,'#00000089');a.fillStyle=g;a.fillRect(0,0,512,512)
+ }),null,true);
+ for(let side of [-1,1]){
+ panel([side*22.664,1.43,0],[0,0,41.92],[0,-2.47,0],W,1,12,1);
+ panel([side<0?-10.46:4.5,1.42,side*20.68],[side<0?24.8:36.6,0,0],[0,-2.48,0],W,1,side<0?7:11,1)
+ }
+ flush(boards,3);
+}
+
+
+flush();let fittingsStart=world.length;structure();for(let i=fittingsStart;i<world.length-1;i++)world[i].trim=true;clerestory();pano();bakeLights();glassAndGlow();
 baking=false;
 
 const spots=[
@@ -678,7 +806,7 @@ let px,pz,yaw,pitch,mode=0,near=0,session=null,ref,layer,hmd,head,look,ray,hand,
 let peer,wire,paired=false,seat=0,roomCode='',other,match,epoch=0,visit=0,netClock=0,teamPad=0,opponent,remoteAim=0,peerLoad,series=[0,0],pending=false,joinTimer,offTimer,lastSeen=0,roundNo=0;
 const room=$('room'),roomText=$('roomText'),codeInput=$('roomCode'),validMode=v=>Number.isInteger(v)&&v>=0&&v<=12;
 const roomLabel=()=>seat?'Orange':'Blue',otherLabel=()=>seat?'Blue':'Orange';
-const fields=[[],['Shooting power','Dribble force','Crossover speed','Palm contact time','Gather radius'],['Swing sensitivity','Shot curve'],['Swing sensitivity','Paddle steering'],['Cue power','Aim sensitivity'],['Throwing power'],['Lift sensitivity'],['Swing sensitivity','Paddle angle','Movement speed'],['Throwing power','Hook strength'],['Steering','Throttle','Braking'],['Putt power','Aim sensitivity'],['Cast power','Reel speed'],['Carving','Brakes','Trick spin']];
+const fields=[[],['Shooting power','Dribble force','Crossover speed','Palm contact time','Gather radius'],['Swing sensitivity','Shot curve'],['Swing sensitivity','Paddle steering'],['Cue power','Aim sensitivity'],['Throwing power'],['Lift sensitivity'],['Swing sensitivity','Paddle angle','Movement speed'],['Throwing power','Hook strength'],['Steering','Throttle','Braking'],['Putt power','Aim sensitivity'],['Cast power','Reel speed'],['Lean sensitivity','Brakes','Trick spin','Pole power']];
 const storeKey='hangar23.tuning.1';
 let saved=true,prefs={},tuning=false,group=1,row=1,navHold=0,repeatAt=0,tuneTexture,tuneStamp='';
 try{let raw=JSON.parse(localStorage.getItem(storeKey)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))prefs=raw}catch{saved=false}
@@ -932,7 +1060,7 @@ function buildExtra(draw){
  try{draw();flush()}finally{baking=false;data=[]}
 }
 function landscape(size){
- floor(0,0,size*2,size*2,-.16,mode===12?0xb3cbe2:0x579858);
+ floor(0,0,size*2,size*2,-.16,mode===12?0xb3cbe2:0x579858);flush();
  const peaks=skyCache??=tex(paint(2048,512,(a,w,h)=>{
  let g=a.createLinearGradient(0,0,0,h);
  for(let [v,c] of [[0,'#4279ac'],[.27,'#7ebae0'],[.72,'#fde8c9'],[1,'#fff0d5']])g.addColorStop(v,c);
@@ -1941,31 +2069,193 @@ function lakeProps(){
  if(other.float)rod(add(p,up,-.35),other.float,.008,blue)
  }
 }
-const jumps=[[46,-4,2.2],[101,1,2.7],[158,1,3.2],[213,0,2.8],[267,-1,3.4],[319,0,3.2],[370,0,2.65]];
-const snowY=d=>max(0,(425-d)*.206);
-const lineX=d=>4.5*sin(d*.045)-2.7*sin(d*.078);
-const flagX=d=>lineX(d)+sin(d*.13)*5.1;
+const trails=[
+ {name:'Pine Glade',grade:'Green • Easy',start:144,pitch:.125,width:14,paint:0x16ae72,html:'#076844',gates:4.2,jumps:[[202,-2,1.05],[284,2,1.32],[357,-1,1.55]]},
+ {name:'Summit Park',grade:'Blue • Intermediate',start:0,pitch:.206,width:12,paint:0x248af2,html:'#174e9a',gates:3.15,jumps:[[46,-4,2.2],[101,1,2.7],[158,1,3.2],[213,0,2.8],[267,-1,3.4],[319,0,3.2],[370,0,2.65]]},
+ {name:'Razor Ridge',grade:'Black • Expert',start:-40,pitch:.318,width:9,paint:0x23253b,html:'#171e2d',gates:2.35,jumps:[[9,-1,2.05],[69,2,2.45],[141,-2,3.25],[224,1,3],[303,-1,3.2],[371,0,2.46]]}
+];
+let runNo=0,trailDef=trails[0],jumps=trailDef.jumps,builtTrail=-1,snowPhase='base',liftTime=0,liftReady=[false,false],poleState=[],stanceRef=null,lean=0,crouch=0,pushPower=0;
+const snowY=d=>max(0,(425-d)*trailDef.pitch);
+const lineX=d=>runNo===0?2.3*sin(d*.033):runNo===1?4.5*sin(d*.045)-2.7*sin(d*.078):6.4*sin(d*.048)+2.25*sin(d*.083);
+const flagX=d=>lineX(d)+sin(d*.13)*[2.8,5.1,4.2][runNo];
+const chairDuration=()=>[24,32,36][runNo];
+const cableHeight=d=>snowY(d)+7.4-3.8*Math.pow(abs(2*cl((d-trailDef.start)/(415-trailDef.start))-1),8);
+function clearPoles(){poleState=[{},{}];lean=crouch=pushPower=0}
+function slopeBase(n){
+ runNo=n;trailDef=trails[n];jumps=trailDef.jumps;
+ if(!extra||builtTrail!==n){buildExtra(snowScene);builtTrail=n}
+ liftTime=0;liftReady=[false,false];snowPhase='base';finishText='';remoteExtra=null;
+ skier=newSkier(seat?1:-1);paceSkier=newSkier(1);snowClock=-2;
+ stanceRef=null;clearPoles();skiView();ttl=0
+}
+function selectTrail(){
+ if(snowPhase!=='base'||paired&&(!linked()||seat))return;
+ slopeBase((runNo+1)%3);
+ if(linked())send({type:'trail',id:match.id,n:runNo})
+}
+function rideChair(){snowPhase='ride';liftTime=0;ttl=0;beep(410,.16)}
+function unload(){
+ snowPhase='run';snowClock=-2;clearPoles();stanceRef=null;remoteExtra=null;skiView();
+ if(session&&hmd)align();beep(650,.12);ttl=0
+}
+function liftPress(){
+ if(paired&&!linked()){say('Both select Summit Ski Run');return}
+ if(snowPhase==='base'){
+ if(!paired){rideChair();return}
+ if(seat){liftReady[1]=true;send({type:'readyLift',id:match.id,n:runNo})}
+ else acceptLift(0)
+ }else if(snowPhase==='ride'&&(!paired||!seat)){
+ if(linked())send({type:'summit',id:match.id});unload()
+ }
+}
+function acceptLift(i){
+ liftReady[i]=true;
+ if(liftReady.every(Boolean)){send({type:'ride',id:match.id,n:runNo});rideChair()}
+}
+function liftPacket(d){
+ if(d.id!==match.id)return;
+ if(seat&&d.type==='trail'&&Number.isInteger(d.n)&&trails[d.n]&&snowPhase==='base')slopeBase(d.n);
+ if(!seat&&d.type==='readyLift'&&snowPhase==='base'&&d.n===runNo)acceptLift(1);
+ if(seat&&d.type==='ride'&&snowPhase==='base'&&d.n===runNo)rideChair();
+ if(seat&&d.type==='summit'&&snowPhase==='ride')unload()
+}
+function chairD(){
+ let t=cl(liftTime/chairDuration());
+ return 415-(415-trailDef.start)*(t*t*(3-2*t))
+}
+function liftMesh(){
+ let start=trailDef.start;
+ for(let d=start-10;d<425;d+=5){
+ let p=(k,x,h=0)=>[x,snowY(d+k)+h-.03,210-d-k];
+ quad(p(0,-49),p(0,lineX(d)-trailDef.width-.03),p(5,lineX(d+5)-trailDef.width-.03),p(5,-49),0xc5def2);
+ for(let x of [-32,-27])quad(p(0,x-.04,cableHeight(d)-snowY(d)),p(0,x+.04,cableHeight(d)-snowY(d)),p(5,x+.04,cableHeight(d+5)-snowY(d+5)),p(5,x-.04,cableHeight(d+5)-snowY(d+5)),metal);
+ if((d-start)%20===0){
+ let x=-36+sin(d)*1.6,y=snowY(d),z=210-d;
+ granite(x,y,z,2);granite(x-6,y,z+3,3.4)
+ }
+ if((d-start)%40===0){
+ let y=cableHeight(d),z=210-d;
+ box(-29.5,(snowY(d)+y)/2,z,.47,y-snowY(d)+.6,.55,metal);box(-29.5,y+.23,z,6.55,.34,.46,navy);
+ for(let x of [-32,-27])box(x,y+.086,z,.38,.21,1.8,silver)
+ }
+ if((d-start)%10===0){
+ let h=10+3*cos(d*.31),x=-39+2*sin(d*.71),y=snowY(d),z=210-d;
+ for(let j=0;j<3;j++)rod([x,y+h*j*.22,z],[x,y+h*(j*.215+.62),z],h*(.28-j*.061),j===2?ice:0x225365,6,.02)
+ }
+ }
+ for(let d of [415,start]){
+ let y=snowY(d),z=210-d;
+ box(-29.5,y-.27,z,11,.56,6,navy);
+ box(-29.5,y+4.38,z,10,.93,5.3,navy);box(-29.5,y+4.9,z,10.4,.14,5.6,ice);
+ for(let x of [-34,-24])box(x,y+2,z,.34,4,.34,orange);
+ }
+ flush();
+ let baseFirst=world.length,y=snowY(415);
+ for(let s of [-1,1]){
+ box(-27+s*2.54,y+1.52,-201.7,.14,3.05,.14,metal);
+ box(-27+s*2.54,y+.64,-201.7,.27,1.26,.27,orange)
+ }
+ box(-27,y+2.68,-201.7,5.6,1.34,.2,metal);
+ sign(trailDef.name,-27,y+2.87,-201.81,5.42,.83,PI,trailDef.html,'#ffffff');
+ sign(trailDef.grade+'   /   '+(425-start)+' M',-27,y+2.23,-201.82,5.42,.42,PI,'#0f2233','#ffda93');
+ flush();for(let i=baseFirst;i<world.length;i++)world[i].baseOnly=true
+}
+function chairModel(){
+ box(0,0,0,3.03,.125,.77,navy);box(0,.089,0,2.95,.084,.75,0x29728c);
+ box(0,.47,-.35,3,.82,.12,0x174256);
+ for(let i of [-1,1]){box(1.47*i,1.3,0,.065,2.68,.07,silver);box(i*1.47,.53,.23,.084,.064,.68,metal)}
+ box(0,2.63,0,3.02,.091,.084,metal);box(0,2.82,0,.09,.47,.09,metal);
+ box(0,.53,.61,3,.061,.071,orange);
+ for(let s of [-1,1])box(s*1.47,.53,.58,.069,.061,.18,metal)
+}
+function chairs(){
+ let period=415-trailDef.start;
+ // Static chair geometry reused at each moving cable position.
+ let d=chairD();
+ for(let j=0;j<10;j++){
+ let q=j===0?d:trailDef.start+((j*period/10+time*5)%period),x=j===0?-27:-32;
+ if(j===0&&snowPhase==='run')continue;
+ if(j&&abs(210-q-pz)>120)continue;
+ batch('chair'+j,chairModel,0,[x,cableHeight(q)-3,210-q,1])
+ }
+ if(snowPhase!=='run'){
+ let y=cableHeight(d)-3;
+ for(let i of [-1,1]){
+ let x=-27+(paired?(seat?.63:-.63):0)+.19*i,z=210-d;
+ rod([x,y+.22,z+.16],[x,y+.16,z+.57],.094,navy);
+ rod([x,y+.16,z+.57],[x,y-.28,z+.69],.084,metal);
+ let tip=[x,y-.22,z+1.74];
+ panel([x,y-.32,z+.82],[.134,0,0],[0,.2,1.84],trailDef.paint);
+ panel(add(tip,[0,.07,.084]),[.134,0,0],[0,.14,.17],gold)
+ }
+ }
+ if(paired&&linked()&&snowPhase!=='run'){
+ let x=-27+(seat?-.63:.63),y=cableHeight(d)-3,z=210-d;
+ rod([x,y+.2,z],[x,y+.78,z],.21,seat?blue:orange);ball([x,y+1,z],.175,navy,9)
+ }
+}
+function skiMotion(tracked,m,dt){
+ if(snowPhase!=='run'||menu||skier.done||dt<=0||snowClock<0){clearPoles();return}
+ let headPos=v3(m,12);
+ if(!stanceRef)stanceRef={p:headPos,roll:m[1]};
+ let axis=[cos(snowOffset),0,-sin(snowOffset)],back=[sin(snowOffset),0,cos(snowOffset)];
+ let shift=dot(sub(headPos,stanceRef.p),axis);
+ let tilt=cl(shift*4.9-(m[1]-stanceRef.roll)*1.65,-1.2,1.2);
+ lean+=(Math.sign(tilt)*cl((abs(tilt)-.092)/.87)-lean)*min(1,dt*9);
+ crouch=cl((stanceRef.p[1]-headPos[1]-.045)*4.6);
+ for(let i=0;i<2;i++){
+ let pose=i?tracked.right:tracked.left,t=poleState[i];
+ if(!pose||skier.air||!pose.grip){poleState[i]={};continue}
+ let u=sub(pose.p,headPos),z=dot(u,back),low=-u[1],advance=z-t.z;
+ if(t.z==null||abs(advance)>.18||abs(advance)>8*dt){poleState[i]={z};continue}
+ t.z=z;
+ if(z<-.19&&low>.18&&(!t.used||advance<-.002&&z<t.end-.15)){
+ if(!t.armed||z<t.plant){t.armed=true;t.used=false;t.plant=z;t.age=0}
+ }
+ if(t.armed){
+ if(z-t.plant<.017)t.age=0;else t.age+=dt;
+ if(t.age>1.4||low<.13){t.armed=false;continue}
+ if(z-t.plant>.145&&low>.31&&t.age>.04&&advance>0){
+ let speed=(z-t.plant)/t.age;
+ pushPower+=cl(speed*1.14,.29,2.35)*gain(12,3);
+ t.used=true;t.armed=false;t.end=z;t.flash=.19;buzz(.31)
+ }
+ }
+ if(t.flash>0)t.flash-=dt
+ }
+}
+function trackedPole(p,i){
+ let on=poleState[i]?.flash>0,s=i?1:-1;
+ let h=cl((stanceRef?.p[1]??hmd?.transform.matrix[13]??1.65)-eyeFloor,.85,2.15);
+ let state=poleState[i],reach=state?.armed?cl((state.z-state.plant)*1.8,0,.31):.3;
+ let tip=add(p,[s*.12,-h*.72,.43-reach]);
+ let snow=skier.y+max(-.28,(tip[2]-pz)*trailDef.pitch);
+ if(!skier.air&&(tip[1]<snow||state?.armed||on))tip[1]=snow+.01;
+ let vec=unit(sub(p,tip)),c=add(tip,vec,.077);
+ rod(p,tip,.013,ice,6);rod(add(p,vec,.055),add(p,vec,-.144),.027,on?green:navy,7);
+ rod(c,add(c,vec,.019),.062,orange,8);ball(p,.045,metal,7)
+}
 let skier,paceSkier,snowClock,snowOffset=0,eyeFloor=0;
-function newSkier(side){return {x:side*1.12,d:0,y:snowY(0),v:0,vx:0,vy:0,air:0,spin:0,score:0,gates:0,jumps:0,clock:0,done:false,carve:0}}
+function newSkier(side){return {x:lineX(trailDef.start)+side*1.12,d:trailDef.start,y:snowY(trailDef.start),launched:false,v:0,vx:0,vy:0,air:0,spin:0,score:0,gates:0,jumps:0,clock:0,done:false,carve:0}}
 function snowScene(){
- landscape(302);
+ landscape(317);liftMesh();
  // Continuous piste, with an optional bypass on both sides of each jump.
- for(let d=-12;d<450;d+=2){
+ for(let d=trailDef.start-12;d<450;d+=2){
  let x=lineX(d),z=210-d,y=snowY(d),p=(k,w,h=0)=>[lineX(d+k)+w,snowY(d+k)+h,z-k];
- quad(p(0,-12),p(0,12),p(2,12),p(2,-12),d%8===0?0xe0f1ff:0xeaf4ff);
+ let Wd=trailDef.width;quad(p(0,-Wd),p(0,Wd),p(2,Wd),p(2,-Wd),d%8===0?0xe0f1ff:0xeaf4ff);
  for(let s of [-1,1]){
  let t=s*(5+sin(d*.14)*1.6),u=s*(5+sin((d+2)*.14)*1.6);
  for(let dx of [-.2,.2])quad(p(0,t+dx,.009),p(0,t+dx+.075,.009),p(2,u+dx+.075,.009),p(2,u+dx,.009),0xb7d5f0)
  }
  for(let s of [-1,1]){
- quad(p(0,12*s),p(0,26*s),p(2,26*s),p(2,12*s),0xb1d0ea,1.01);
- quad(p(0,12*s,.015),p(0,12.14*s,.015),p(2,12.14*s,.015),p(2,12*s,.015),blue);
+ quad(p(0,Wd*s),p(0,(s<0?17:26)*s),p(2,(s<0?17:26)*s),p(2,Wd*s),0xb1d0ea,1.01);
+ quad(p(0,Wd*s,.015),p(0,(Wd+.14)*s,.015),p(2,(Wd+.14)*s,.015),p(2,Wd*s,.015),blue);
  if(d%6===0){
- let pos=p(0,s*12.5);rod(pos,add(pos,up,1.55),.073,orange,5);
- for(let j of [.4,1.12])quad(p(0,s*12.5,j),p(0,s*12.5,j+.18),p(6,s*12.5,j+.18),p(6,s*12.5,j),0xef6e41);
- let xx=x+s*(16+rand()*6),h=4+rand()*6;
+ let pos=p(0,s*(Wd+.5));rod(pos,add(pos,up,1.55),.073,orange,5);
+ for(let j of [.4,1.12])quad(p(0,s*(Wd+.5),j),p(0,s*(Wd+.5),j+.18),p(6,s*(Wd+.5),j+.18),p(6,s*(Wd+.5),j),0xef6e41);
+ let xx=x+s*(Wd+2+rand()*(s<0?1.5:6)),h=4+rand()*6;
  rod([xx,y-.26,z],[xx,y+h*.75,z],h*.035,0x654c42,5);
- for(let j=0;j<2;j++){
+ if(xx< -23.5)xx=-23.5;for(let j=0;j<2;j++){
  rod([xx,y+h*(.12+.32*j),z],[xx,y+h*(.76+.24*j),z],h*(.27-.072*j),0x185367,6,.01);
  rod([xx,y+h*(.28+.31*j),z],[xx,y+h*(.785+.24*j),z],h*(.21-.057*j),ice,6,.01)
  }
@@ -1974,13 +2264,13 @@ function snowScene(){
  if(d%24===0)flush(finishTex,14)
  }
  flush(finishTex,14);
- for(let j of [-1,1]){
- let x=lineX(9)+j*6;
- box(x,snowY(9)+2.4,201,.34,5.25,.36,navy);
- box(x,snowY(9)+1.1,201,.59,2.3,.62,orange)
+ let arch=trailDef.start+13;for(let j of [-1,1]){
+ let x=lineX(arch)+j*6;
+ box(x,snowY(arch)+2.4,210-arch,.34,5.25,.36,navy);
+ box(x,snowY(arch)+1.1,210-arch,.59,2.3,.62,orange)
  }
- box(lineX(9),snowY(9)+4.8,201,12.5,1.46,.38,navy);
- sign('SUMMIT    /    425 M',lineX(9),snowY(9)+4.8,201.21,10,1.25,0,'#10263f','#ffdc95');
+ box(lineX(arch),snowY(arch)+4.8,210-arch,12.5,1.46,.38,navy);
+ sign(trailDef.name+'   /   '+(425-trailDef.start)+' M',lineX(arch),snowY(arch)+4.8,210.21-arch,10,1.25,0,trailDef.html,'#ffffff');
  for(let [d,dx,h] of jumps){
  let x=lineX(d)+dx,z=210-d,y=snowY(d);
  for(let i=0;i<10;i++){
@@ -1991,11 +2281,11 @@ function snowScene(){
  }
  for(let s of [-1,1])rod([x+s*3.25,y,z],[x+s*3.25,y+h+1.4,z],.061,gold,5)
  }
- for(let d=20;d<420;d+=28){
+ for(let d=trailDef.start+20;d<420;d+=[36,28,21][runNo]){
  if(jumps.some(([j])=>d>=j-12&&d<=j+10))continue;
  for(let s of [-1,1]){
- let x=flagX(d)+s*3.15,y=snowY(d),z=210-d;
- rod([x,y,z],[x,y+2.35,z],.053,navy,6);box(x+s*.39,y+1.83,z,.78,1.05,.066,0x086bbb)
+ let x=flagX(d)+s*trailDef.gates,y=snowY(d),z=210-d;
+ rod([x,y,z],[x,y+2.35,z],.053,navy,6);box(x+s*.39,y+1.83,z,.78,1.05,.066,trailDef.paint)
  }
  }
  let x=lineX(425);
@@ -2010,13 +2300,13 @@ function skiPhysics(k,dt,turn,tuck,brake,twist,self){
  let old=k.d;
  k.carve+=cl(turn-k.carve,-dt*3,dt*3);
  if(!k.air){
- k.v=cl(k.v+dt*(2.02+1.53*tuck-8.7*brake-.0056*k.v*k.v-abs(k.carve)*.58),0,26);
- k.vx+=cl(k.carve*k.v*.65-k.vx,-dt*13,dt*13);
+ k.v=cl(k.v+dt*(9.81*trailDef.pitch-.24-8.7*brake-(.0069-.0025*tuck)*k.v*k.v-abs(k.carve)*.63),0,[14,22,26][runNo]);
+ k.vx+=cl(k.carve*k.v*.72-k.vx,-dt*15,dt*15);
  }else{k.air+=dt;k.vy-=9.81*dt;k.y+=k.vy*dt;k.spin+=twist*dt*4.18}
  k.d+=k.v*dt;k.x+=k.vx*dt;
  let y=snowY(k.d),limit=lineX(k.d);
- if(abs(k.x-limit)>11.9){
- k.x=limit+11.88*Math.sign(k.x-limit);k.vx*=-.24;k.v*=.88;if(self&&k.v>6)buzz(.23)
+ if(abs(k.x-limit)>trailDef.width-.1){
+ k.x=limit+(trailDef.width-.12)*Math.sign(k.x-limit);k.vx*=-.24;k.v*=.88;if(self&&k.v>6)buzz(.23)
  }
  if(!k.air){
  k.y=y;
@@ -2025,9 +2315,9 @@ function skiPhysics(k,dt,turn,tuck,brake,twist,self){
  if(k.d<d-10||old>=d||abs(k.x-lineX(d)-dx)>3.25)continue;
  let q=cl((k.d-d+10)/10);k.y+=h*q*q;
  if(k.d>=d){
- let slope=h*.2-.206;
+ let slope=h*.2-trailDef.pitch;
  // Trade forward energy for ramp height and vertical takeoff speed.
- k.v=sqrt(max(16,k.v*k.v*(1+.206*.206)-2*9.81*h)/(1+slope*slope));
+ k.v=sqrt(max(16,k.v*k.v*(1+trailDef.pitch**2)-2*9.81*h)/(1+slope*slope));
  k.vy=slope*k.v;k.air=.001;k.spin=0;k.vx*=.65;
  if(self){beep(416,.09);buzz(.21)}
  }break
@@ -2039,7 +2329,7 @@ function skiPhysics(k,dt,turn,tuck,brake,twist,self){
  if(!clean)k.v*=.54;
  if(self){say((clean?(spins?abs(spins)*360+'° landed':'Clean landing'):'Rough landing')+' • +'+bonus,1.24);buzz(.42)}
  }
- for(let d=20;d<420;d+=28)if(old<d&&k.d>=d&&abs(k.x-flagX(d))<3.15&&!jumps.some(([j])=>d>=j-12&&d<=j+10)){
+ for(let d=trailDef.start+20;d<420;d+=[36,28,21][runNo])if(old<d&&k.d>=d&&abs(k.x-flagX(d))<trailDef.gates&&!jumps.some(([j])=>d>=j-12&&d<=j+10)){
  k.score+=75;k.gates++;if(self)beep(796,.07)
  }
  if(k.d>=425&&!k.air){
@@ -2049,10 +2339,19 @@ function skiPhysics(k,dt,turn,tuck,brake,twist,self){
 }
 function skiStep(dt){
  if(paired&&(!linked()||match.end)||finishText)return;
+ if(snowPhase==='base')return;
+ if(snowPhase==='ride'){liftTime+=dt;if(liftTime>=chairDuration())unload();return}
  snowClock+=dt;if(snowClock<0)return;
- let turn=cl((joy[0]+(+!!(keys.KeyD||keys.ArrowRight))-(+!!(keys.KeyA||keys.ArrowLeft)))*gain(12),-1,1);
- let brake=cl(max(joy[1],keys.KeyS||keys.ArrowDown?1:0,inputs.left?.buttons[0]?.value||0)*gain(12,1)),tuck=cl(max(-joy[1],keys.KeyW||keys.ArrowUp||held?1:0));
- let twist=cl((session?inputs.right?.axes?.[2]||0:(+!!keys.KeyE)-(+!!keys.KeyQ))*gain(12,2),-1,1);
+ if(!session)skier.launched=true;
+ if(!menu&&pushPower>0&&!skier.air&&!skier.done){
+ skier.v=min(26,skier.v+min(5,pushPower)*max(.14,1-skier.v/23));skier.launched=true
+ }
+ pushPower=0;
+ if(!skier.launched)return;
+ let turn=cl((session?lean:joy[0]+(+!!(keys.KeyD||keys.ArrowRight))-(+!!(keys.KeyA||keys.ArrowLeft)))*gain(12),-1,1);
+ let brake=cl((session?inputs.left?.buttons[0]?.value||0:max(joy[1],keys.KeyS||keys.ArrowDown?1:0))*gain(12,1));
+ let tuck=session?crouch:cl(max(-joy[1],keys.KeyW||keys.ArrowUp||held?1:0));
+ let twist=cl((session?(inputs.right?.buttons[0]?.pressed?lean*1.7:0):(+!!keys.KeyE)-(+!!keys.KeyQ))*gain(12,2),-1,1);
  for(let s=dt;s>0;s-=1/120){
  let step=min(s,1/120);
  skiPhysics(skier,step,menu?0:turn,tuck,brake,twist,true);
@@ -2067,20 +2366,27 @@ function skiStep(dt){
  finishText=botOn?(skier.score===paceSkier.score?'Tie':skier.score>paceSkier.score?'You win':'Bot wins')+' • '+skier.score+' vs '+paceSkier.score:'Run complete • '+skier.score+' pts'
  }
 }
+function skiEye(){return snowPhase==='run'?skier.y:cableHeight(chairD())-3-(session?cl((hmd?.transform.matrix[13]??1.64)-eyeFloor,1,2.2):1.56)+1.21}
 function skiView(){
+ if(snowPhase!=='run'){px=-27+(paired?(seat?.63:-.63):0);pz=210-chairD();yaw=PI+snowOffset;pitch=snowPhase==='ride'?Math.atan(trailDef.pitch):.05;return}
  px=skier.x;pz=210-skier.d;yaw=snowOffset+skier.carve*.17;pitch=-.33
 }
 function skiDraw(k,me){
  if(!k)return;
  let o=[k.x,k.y,210-k.d],a=k.carve*.48+k.spin,r=rightAt(a),f=forwardAt(a),col=me?0x118ace:orange;
  for(let s of [-1,1]){
- let p=add(o,r,s*.187),v=add(f,up,k.air?0:-.206);
+ let p=add(o,r,s*.187),v=add(f,up,k.air?0:-trailDef.pitch);
  panel(add(add(p,up,.116),v,.27),mul(r,.123),mul(v,1.72),col);
  let tip=add(add(p,up,.116),v,1.13);panel(add(tip,up,.041),mul(r,.125),add(mul(v,.22),up,.111),gold);
+ if(me&&session){let p=s<0?left:hand;if(p)trackedPole(p,s<0?0:1);continue}
  let handAt=add(add(add(o,up,1.01),r,.44*s),f,.38);
  rod(handAt,add(add(p,r,.37*s),f,-.52),.014,metal,5);ball(handAt,.052,navy,8)
  }
  if(!me){
+ for(let s of [-1,1]){
+ let shoulder=add(add(o,up,1.21),r,.195*s),mitten=add(add(add(o,up,1.01),r,.44*s),f,.38);
+ rod(shoulder,mitten,.066,col,7)
+ }
  rod(add(o,up,.73),add(o,up,1.29),.17,col,8,.23);ball(add(o,up,1.51),.18,navy);
  for(let j of [-1,1])rod(add(o,up,.81),add(o,r,j*.2),.083,navy,6)
  }
@@ -2088,14 +2394,22 @@ function skiDraw(k,me){
 function snowStatus(){
  if(paired&&(!linked()||match.end))return duelStatus();
  if(finishText)return finishText;
+ if(snowPhase==='base')return trailDef.name+' • '+trailDef.grade+' • '+(425-trailDef.start)+' m';
+ if(snowPhase==='ride')return 'Summit Express • '+trailDef.name+' • '+Math.ceil(chairDuration()-liftTime)+' s';
  if(snowClock<0)return 'Summit • Start in '+Math.ceil(-snowClock);
- return Math.round(skier.v*2.237)+' mph • '+min(425,Math.round(skier.d))+'/425 m • '+skier.score+' pts'+(skier.air?' • '+Math.round(skier.spin*180/PI)+'°':'')
+ if(!skier.launched&&session)return 'Hold grips • Reach forward and push back';
+ return Math.round(skier.v*2.237)+' mph • '+min(425-trailDef.start,Math.round(skier.d)-trailDef.start)+'/'+(425-trailDef.start)+' m • '+skier.score+' pts'+(skier.air?' • '+Math.round(skier.spin*180/PI)+'°':'')
 }
 function snowGuide(){
  if(paired&&(!linked()||match.end))return duelGuide();
- if(finishText)return 'Trigger or click to ski again • X returns to lake';
+ if(finishText)return 'Trigger for lift • X returns to lake';
+ if(snowPhase==='base'){
+ if(liftReady[seat])return 'Ready • Waiting for the other skier';
+ return (paired&&seat?'Host picks run':session?'A changes run':'Q changes run')+' • '+(session?'Trigger':'Click')+' to board'
+ }
+ if(snowPhase==='ride')return paired&&seat?'Riding with the host':'Trigger or click to skip the ride';
  if(skier.done)return 'Run finished • Waiting for opponent';
- return session?(skier.air?'Right stick spins skis • Straighten before landing':'Left stick carve • Forward tuck • Back brake • Blue jumps'):'A / D steer • W tuck • S brake • Q / E spin in air'
+ return session?(skier.air?'Hold RT and lean to spin':'Lean to carve • Crouch to tuck • LT brakes'):'A / D steer • W tuck • S brake • Q / E spin'
 }
 
 function lakeWalk(dt){
@@ -2116,8 +2430,7 @@ function startTour(){
  say('Pine Lake • '+(session?'Click right stick on shore':'Press K')+' to ski',3);return
  }
  if(mode===12){
- if(!extra)buildExtra(snowScene);
- skier=newSkier(seat?1:-1);paceSkier=newSkier(1);snowClock=-3;snowOffset=0;skiView();return
+ snowOffset=0;slopeBase(runNo);return
  }
  if(mode===9){
  if(!circuit)buildExtra(circuitMesh);beep(395,.08);
@@ -2140,7 +2453,7 @@ function readTour(v){
  if(mode===11){readHelm(v);return}
  if(!Array.isArray(v)||v.length!==5||!v.every(Number.isFinite))return;
  let [x,z,a,b,s]=v;
- if(mode===12){remoteExtra={x:cl(x,-25,25),d:cl(z,0,426),y:cl(a,0,115),spin:b,carve:cl(s,-1,1)};return}
+ if(mode===12){remoteExtra={x:cl(x,-25,25),d:cl(z,-40,460),y:cl(a,0,180),spin:b,carve:cl(s,-1,1)};return}
  if(abs(x)>250||abs(z)>250||abs(a)>1000)return;
  remoteExtra=mode===9?{x,z,a,steer:cl(b,-1,1),s}:{x,d:z,hole:a,done:!!b,shots:s}
 }
@@ -2184,7 +2497,7 @@ function kartMap(){
 }
 function drawTour(){
  if(mode===11){lakeProps();flush();if(session){if(shop)shopHUD();else hud()}return}
- if(mode===12){skiDraw(skier,true);skiDraw(paired?remoteExtra:botOn?paceSkier:null,false);flush();if(session)hud();return}
+ if(mode===12){chairs();if(snowPhase==='run'){skiDraw(skier,true);skiDraw(paired?remoteExtra:botOn?paceSkier:null,false)}flush();if(session)hud();return}
  if(mode===10){greenProps();flush()}
  else{
  let otherKart=paired?remoteExtra:botOn?ghost:null;
@@ -2199,7 +2512,7 @@ function tourInputs(dt){if(mode===11){lakeWalk(dt);return}
  if(abs(axis)>.17){aimGreen+=axis*dt*gain(10,1)*(keys.ShiftLeft?.32:1.35);positionPutt();clearStroke()}
 }
 function tourPose(m){
- let facing=atan2(-m[8],m[10]);if(mode===12){snowOffset=-facing;eyeFloor=origin[1];origin[1]=eyeFloor-skier.y;skiView()}
+ let facing=atan2(-m[8],m[10]);if(mode===12){snowOffset=-facing;eyeFloor=origin[1];origin[1]=eyeFloor-skiEye();skiView()}
  if(mode===9){seatOffset=-facing;origin[1]=m[13]-1.055;kartView()}
  if(mode===10){angleBase=-facing;positionPutt()}
 }
@@ -2296,10 +2609,10 @@ function joinStation(){
 }
 function startMatch(){
  if(!paired||seat||!mode||other?.m!==mode)return;
- let state={m:mode,id:++roundNo,v:other.v,s:[0,0],n:[0,0],best:[0,0],turn:(series[0]+series[1])%2,end:false,w:-1,series:series.slice(),rematch:[false,false]};
+ let state={route:runNo,m:mode,id:++roundNo,v:other.v,s:[0,0],n:[0,0],best:[0,0],turn:(series[0]+series[1])%2,end:false,w:-1,series:series.slice(),rematch:[false,false]};
  send({type:'start',state});applyStart(state)
 }
-function applyStart(s){clearStroke();if(mode===8)restartLanes();
+function applyStart(s){if(mode===12&&Number.isInteger(s.route)&&trails[s.route])runNo=s.route;clearStroke();if(mode===8)restartLanes();
  if(mode===11&&linked()&&match.end){let keep=boat;resetFishing();boat=keep}
  else resetTour();
  match=s;series=s.series.slice();drib=null;owner="";resetStats();pending=false;rackBalls();resetRound();ttl=0;beep(540,.12);
@@ -2370,6 +2683,7 @@ function receive(d){
  return}
  if(seat&&d.type==='start'&&validState(d.state)){applyStart(d.state);return}
  if(!linked())return;
+ if(mode===12)liftPacket(d);
  if(!seat&&mode===11&&d.type==='passHelm'&&d.id===match.id&&boat.driver===1&&boat.aboard&&boat.guest&&d.rev===boat.rev){changeDriver(0);sendPose();return}
  if(!seat&&d.type==='pick'&&other?.motion)acceptPick(d,1);
  if(!seat&&d.type==='swing'&&other?.motion)acceptStroke(d,1);
@@ -2394,7 +2708,7 @@ function receive(d){
 function sendPose(){
  if(!paired||!forward||wire?.dataChannel?.bufferedAmount>32000)return;
  let p=session?head:[px,1.68,pz];if(!p)return;
- send({type:'pose',tip:mode===11?rodPoint()[1]:null,float:mode===11?angler.here:null,tour:mode>=9?tourState():undefined,gameId:match?.id,lane:mode===8?sendLane():undefined,v:visit,p,f:forward,l:left,r:hand,ball:drib?.p||flight?.o,tee:mode===7?pickBall():null,motion:vrSport(),tool:vrSport()&&tool&&(!flight||mode!==1)?{p:tool.p,end:tool.end,n:tool.n}:null,lift,pad:teamPad,angle:cueAngle});
+ send({type:'pose',tip:mode===11?rodPoint()[1]:null,float:mode===11?angler.here:null,tour:mode>=9?tourState():undefined,gameId:match?.id,lane:mode===8?sendLane():undefined,v:visit,p,f:forward,l:left,r:hand,ball:drib?.p||flight?.o,tee:mode===7?pickBall():null,motion:vrSport()||mode===3,tool:(vrSport()||mode===3)&&tool&&(!flight||mode!==1)?{p:tool.p,end:tool.end,n:tool.n}:null,lift,pad:teamPad,angle:cueAngle});
  if(!seat&&linked()){
  if(mode===3||mode===7)send({type:'frame',id:match.id,r:round});
  if(mode===4)send({type:'frame',id:match.id,b:balls.map(b=>[b.x,b.z,+!!b.out]),play:rolling})
@@ -2492,7 +2806,7 @@ const vrSport=()=>!!session&&[1,2,3,5,7,8,10].includes(mode);
 const activeSport=()=>!menu&&(!paired||linked()&&!match.end)&&!(mode===2&&paired&&match.n[seat]>=5);
 const targetBall=()=>[bay,.109,-20];
 function clearStroke(){bowlGrip=false;dRelease=false;tool=oldTool=peak=null;history=[];arm=gripWas=false;previousT=0;hitToken='';actionDelay=.18}
-function stance(){shaftLength=null;
+function stance(){shaftLength=null;batDepth=1.69;batSwing=0;
  clearStroke();if(!session)return;
  if(mode===2){let side=dominant==='right'?1:-1;px=bay-.76*side;pz=-20;yaw=side*PI/2}
  if(mode===3){px=16;pz=12+(seat?-2.04:2.04);yaw=seat?PI:0}
@@ -2537,11 +2851,13 @@ function makeTool(pose){
  end=add(p,axis,.188)
  }
  if(mode===3){
-  let face=mul(Z,seat?1:-1);
-  let axis=unit(add(dir,up,.72));
-  end=add(p,axis,.157);
-  n=pose.bare?mul(n,dot(n,face)<0?-1:1):add(mul(X,dir[0]),up,dir[1]);
-  n=unit(add(face,n,.58))
+ // Keep the blade rigid in the grip frame, including wrist roll.
+ let side=rotate(pose.normal);
+ let axis=pose.bare?dir:unit(cross(side,dir));
+ if(hypot(...axis)<.5)axis=up;
+ n=pose.bare?unit(sub(side,mul(axis,dot(axis,side)))):unit(dir);
+ if(hypot(...n)<.5)n=unit(cross(axis,X));
+ end=add(p,axis,.151);
  }
  return {p,end,n,grip:pose.grip,local:sub(end,[px,0,pz]),bare:pose.bare}
 }
@@ -2882,6 +3198,7 @@ function sampleMotion(t,pose){if(!paired&&cpu.end)return;
 function motionHelp(){
  if(!tool)return 'Show your '+dominant+' hand or controller';
  if(mode===5)return 'Grip or pinch • Throw forward and let go';
+ if(mode===3)return round.done?'Trigger for rematch':!round.going?(paired&&match.turn!==seat?'Their serve':'Swing through yellow ball • Left stick moves'):'Tilt your wrist • Return after bounce';
  if(mode===7&&paired&&!other?.motion)return 'Point sideways • Trigger serves';if(mode===7)return round.done?'Trigger for rematch':!round.going?(paired&&match.turn!==seat?'Their serve':'Swing through yellow ball • Left stick moves'):round.streak<2?'Let it bounce before returning':'No volleys inside the kitchen';
  if(mode===1)return flight?'Lower hand for next ball':drib?'Meet the bounce • Grip to gather':'Open hand down to dribble • Lift and release to shoot';
  if(mode===2)return flight?'Look '+(dominant==='right'?'left':'right')+' to follow the ball':clubName()+' • A club • Swing through tee';
@@ -2895,7 +3212,7 @@ function motionHelp(){
 function pingPos(r){
  if(!r.going)return [16,1.065,12+(paired&&match?.turn?-1:1)*1.49];
  let t=cl(r.t),bounce=.695,f=t<bounce?t/bounce:(t-bounce)/(1-bounce);
- let y=.795+(t<bounce?(1-f)*((r.y0||1.065)-.795)+1.47*f*(1-f):.285*f+.49*f*(1-f));
+ let y=.795+(t<bounce?(1-f)*((r.y0||1.065)-.795)+(r.arcHeight||1.47)*f*(1-f):.285*f+(.49+.21*((r.arcHeight||1.47)-1.47))*f*(1-f));
  return [16+r.x,y,12+(r.z0??(-1.49*r.dir))*(1-t)+1.54*r.dir*t]
 }
 function pingStroke(v){v=mul(v,gain(3));
@@ -2904,15 +3221,20 @@ function pingStroke(v){v=mul(v,gain(3));
  if(r.going?(r.dir!==side||r.t<.695):(paired&&match.turn!==seat))return;
  let id=[r.arc||0,r.going,r.streak].join(':');if(hitToken===id)return;
  let b=pingPos(r),c=closest(oldTool.end,tool.end,b),delta=sub(b,c);
- let speed=-side*v[2];
- if(speed<.19||hypot(...delta)>.205||abs(dot(delta,tool.n))>.125)return;
- let x=cl((b[0]-c[0])*1.92+(v[0]*.225+tool.n[0]*.69)*gain(3,1)-(b[0]-16)*.36,-.69,.69);
+ let face=tool.n[2]*side>0?mul(tool.n,-1):tool.n;
+ let speed=dot(v,face),offset=dot(delta,face);
+ let radial=hypot(...sub(delta,mul(face,offset)));
+ if((speed<.12&&!r.going)||speed<-.42||abs(offset)>.067||radial>.148||abs(face[2])<.105)return;
+ speed=cl(speed+.24*hypot(v[0],v[1]),.2,5.8);
+ let arcHeight=cl(1.47+face[1]*.87+v[1]*.135,.96,2.56);
+
+ let x=cl((b[0]-c[0])*1.92+(v[0]*.225+face[0]*.94)*gain(3,1)-(b[0]-16)*.36,-.69,.69);
  let duration=cl(1.36-speed*.157,.74,1.35);
  hitToken=id;beep(660,.07);buzz(.25);
- let d={type:'swing',id:match?.id,arc:r.arc||0,streak:r.streak,going:r.going,x,duration};
+ let d={type:'swing',id:match?.id,arc:r.arc||0,streak:r.streak,going:r.going,x,duration,arcHeight};
  if(paired&&seat)send(d);else acceptStroke(d,0)
 }
-function pingLaunch(r,x,duration,side,origin){
+function pingLaunch(r,x,duration,side,origin,arcHeight=1.47){r.arcHeight=arcHeight;
  r.going=true;r.dir=-side;r.arc=++seq;r.from=r.x=origin[0]-16;r.z0=origin[2]-12;r.y0=origin[1];r.t=0;r.to=x;r.duration=duration;r.grace=0;
  if(linked()){match.play=true;sendPose()}
 }
@@ -2922,16 +3244,16 @@ function acceptStroke(d,i){
  if(paired&&(!linked()||match.end||match.id!==d.id))return;
  if(r.going?(r.dir!==side||r.t<.64):(paired&&match.turn!==i))return;
  let b=pingPos(r);if(r.going)r.streak++;else r.streak=0;
- pingLaunch(r,cl(d.x,-.7,.7),cl(d.duration,.74,1.35),side,b)
+ pingLaunch(r,cl(d.x,-.7,.7),cl(d.duration,.74,1.35),side,b,Number.isFinite(d.arcHeight)?cl(d.arcHeight,.96,2.56):1.47)
 }
 function tableRally(dt){
  let r=round;
- let pad=session?(tool?cl(tool.end[0]-16,-.88,.88):0):cl(cur[0]*1.8*gain(mode),-1,1)*.81*(seat?-1:1);
+ let pad=(session||mode===3)?(tool?cl(tool.end[0]-16,-.88,.88):0):cl(cur[0]*1.8*gain(mode),-1,1)*.81*(seat?-1:1);
  teamPad=pad;
  if(seat){r.bx=pad;return}
  r.dx=pad;if(paired)r.bx=other.pad||0;
  if(!r.going)return;
- let i=r.dir>0?0:1,bot=!paired&&i===1,motion=i?other?.motion:!!session;
+ let i=r.dir>0?0:1,bot=!paired&&i===1,motion=i?other?.motion:true;
  r.t=cl(r.t+dt/(r.duration||1.18));r.x=r.from+(r.to-r.from)*r.t;
  if(bot)r.bx+=cl(r.to-r.bx,-dt*[.48,.84,1.48][level],dt*[.48,.84,1.48][level]);
  if(r.t<1)return;
@@ -2949,13 +3271,29 @@ function tableRally(dt){
  else{if(i)r.me++;else r.bot++;r.done=max(r.me,r.bot)>=7;say(r.done?(i?'Match won!':'Bot wins'):(i?'Your point!':'Bot scores'),1.5)}
  beep(i?820:220,.15)
 }
-function motionTable(){return mode===3&&(session||paired&&other?.motion)}
+let batDepth=1.69,batSwing=0;
+function mouseBat(dt){
+ let s=seat?-1:1;
+ batDepth=cl(batDepth+dt*((+!!keys.KeyS)-(+!!keys.KeyW)),1.04,1.97);
+ let reach=.43*sin(PI*cl(batSwing/.29));
+ let end=[16+s*cur[0]*1.03,cl(1.065+.61*cur[1],.795,1.76),12+s*(batDepth-reach)];
+ let n=unit([((+!!keys.KeyD)-(+!!keys.KeyA))*.48*s,((+!!keys.ArrowUp)-(+!!keys.ArrowDown))*.42,-s]);
+ let axis=unit(sub(up,mul(n,dot(n,up))));
+ oldTool=tool;tool={end,n,p:add(end,axis,-.151)};
+ if(oldTool&&dt>0&&(!paired||linked()&&!match.end))pingStroke(mul(sub(end,oldTool.end),1/dt));
+ batSwing=max(0,batSwing-dt)
+}
+function motionTable(){return mode===3}
 function drawTablePlay(){
  let r=round;
  for(let i of [0,1]){
   let t=seat===i?tool:other?.tool;
-  if((seat===i?!!session:other?.motion)&&t)drawTool(t,3,i?orange:blue);
-  else if(!(seat===i?!!session:other?.motion))paddle(16+(i?r.bx:r.dx),1.08,12+(i?-1:1)*1.48,i?orange:blue,1)
+  if((seat===i||other?.motion)&&t)drawTool(t,3,i?orange:blue);
+  else if(seat!==i&&!other?.motion){
+ let attack=r.going&&r.dir===(i?-1:1)?cl((r.t-.66)/.34):0;
+ let z=12+(i?-1:1)*(1.71-.17*attack);
+ paddle(16+(i?r.bx:r.dx),1.03+.09*attack,z,i?orange:blue,1)
+ }
  }
  let b=pingPos(r);ball(b,.036,0xffea4a,12);disk(b[0],.767,cl(b[2],10.65,13.35),.032,navy,10)
 }
@@ -2980,7 +3318,7 @@ function resetRound(){round={x:0,t:0,dir:1,me:0,bot:0,going:false,bx:0,dx:0,stre
 function enter(m,local=false){
  if(shop)openTackle(false);
  if(mode===11){if(shopTex)G.deleteTexture(shopTex);shopTex=null;shopKey='';angler=null}
- if(mode===12){skier=paceSkier=null;snowOffset=0}
+ if(mode===12){builtTrail=-1;skier=paceSkier=null;snowOffset=0}
  $('tackleOpen').hidden=m!==11;
  if(mode>=9){freeExtra();finishText='';player=ghost=fairway=putt=rival=remoteExtra=null}
  
@@ -2996,7 +3334,7 @@ function enter(m,local=false){
  $('action').textContent=m===11?'Fish':m===12?'Tuck':m===9?'Gas':m===6?'Press':'Hold';
  $('loc').textContent=s[0];$('stats').hidden=!m;
 }
-function option(){if(mode===11)cycleBait();else if(mode===2)cycleClub();else difficulty()}
+function option(){if(mode===12)selectTrail();else if(mode===11)cycleBait();else if(mode===2)cycleClub();else difficulty()}
 function toggle(){if(shop){openTackle(false);return}if(tuning){setTune(false);return}clearStroke();menu=!menu;selected=mode;held=false;charge=0;$('menu').hidden=!menu||!!session;$('heading').textContent='Choose a station';$('help').textContent='Select a game to jump in, or walk up to equipment and press E. Use M for this menu and Esc to leave a game.'}
 function nearby(){if(px>18.5&&pz< -11.9&&pz> -16.7)return 11;if(px< -18.65&&pz>8&&pz<17.55)return pz<12.7?9:10;if(px< -14&&pz>16.4)return 8;if(px>2.6&&pz< -16.6)return 2;if(abs(px+4)<8.6&&abs(pz)<15)return 1;if(abs(px-12)<4.85&&abs(pz+3)<8.4)return 7;if(abs(px+18)<3&&abs(pz)<3.5)return 6;if(abs(px-4.8)<2.2&&pz>16.1)return 5;for(let i of [3,4])if(abs(px-spots[i][1])<2.5&&abs(pz-spots[i][2]+2)<3.4)return i;return 0}
 function move(dx,dz){let ok=(x,z)=>abs(x)<22.22&&(abs(z)<20.5||x< -14.3&&x> -21.7&&z>20&&z<40.6)&&!blocks.some(([u,v,w,h])=>abs(x-u)<w&&abs(z-v)<h);if(ok(px+dx,pz))px+=dx;if(ok(px,pz+dz))pz+=dz}
@@ -3016,7 +3354,7 @@ function status(){if(mode>=9)return tourStatus();if(!mode&&near>=9)return 'Start
  case 6:return count(reps,'rep')+'    •    '+count(Math.floor(reps/10),'set');
  default:return near?spots[near][0]:'Free roam'
  }}
-function guide(){if(mode>=9)return tourGuide();if(!mode&&near>=9)return 'Trigger to start '+spots[near][0];if(mode===8){
+function guide(){if(mode>=9)return tourGuide();if(!mode&&near>=9)return 'Trigger to start '+spots[near][0];if(mode===3&&!session&&(!paired||linked()&&!match.end))return 'Mouse moves blade • W/S depth • A/D angle • Click to swing';if(mode===8){
  if(paired&&(!linked()||match.end))return duelGuide();
  if(cpu.end)return 'Trigger or click to replay';
  let l=lanes[seat];if(l.done)return 'Waiting for the other lane';
@@ -3038,6 +3376,10 @@ function press(){if(shop){tackleAction(shopRow);return}if(menu){if(session){if(t
  if(linked()&&match.end&&lakeZone()==='dock'){duelAction('again');return}
  if(linked()&&match.n[seat]>=5&&lakeZone()==='dock'){say('Five caught • Waiting for the other angler');return}
  lakePress();return
+ }
+ if(mode===12&&!finishText&&(!linked()||!match.end)){if(snowPhase==='run'&&!session)held=true;else liftPress();return}
+ if(mode===3&&!session&&(!paired||linked()&&!match.end)){
+ if(round.done){resetRound();clearStroke()}else if(!batSwing)batSwing=.29;return
  }
  if(mode>=9&&!paired&&finishText){resetTour();return}
  if(mode>=9&&paired&&(!linked()||match.end)){multiplayerPress();return}
@@ -3195,7 +3537,7 @@ function hud(){if(tuning){tuneHud();return}
  if(jointMode&&!menu&&mode===1)lines[2]='Pinch to gather • Pinch both for stations';
  else if(!jointMode&&vrSport()&&!menu)lines[2]='Y swap • B stations • '+(mode===2?'A club • stick click bot':paired?'X exit':'A bot • X exit');
  if(!menu&&mode===11)lines[2]=jointMode?'Pinch cast • Free pinch stations':!boat.aboard?'Click right stick to ski • LT boat • A bait • Y shop':linked()&&boat.guest?'Right stick click '+(helmActive()?'passes':'requests')+' helm • LT dock • B menu':'LT dock • A bait • Y shop • B stations';
- if(!menu&&mode===12)lines[2]='B stations • X lake • Right stick spins skis';
+ if(!menu&&mode===12)lines[2]=snowPhase==='run'?'B stations • X lake • Y center stance':paired?'B stations • X lake':'Click right stick for bot • B stations • X lake';
  if(!menu&&mode===9)lines[2]='Right stick click recover • B stations • X exit';
  if(menu&&!jointMode)lines[2]='A next • Trigger select • Left click settings • B close';
  let id=lines.join('/')+Math.round(charge*40)+held;if(id!==lastUI){lastUI=id;let a=hudCanvas.getContext('2d'),w=1024,h=256;
@@ -3211,9 +3553,13 @@ function hud(){if(tuning){tuneHud();return}
 function htmlUI(){
  let show=(n,v)=>$(n).hidden=!v,put=(n,v)=>{if($(n).textContent!==v)$(n).textContent=v}
  if(!mode){put('loc',near?spots[near][0]:'Free roam');show('play',near);if(near)put('play',(touch?'':'E  ·  ')+(near>=9?'Start ':'Play ')+spots[near][0])}else{show('play',false);put('stats',status())}
+ if(mode===12){
+ show('level',snowPhase==='base'&&(!paired||!seat));
+ put('action',snowPhase==='base'?'Board':snowPhase==='ride'?'Skip':'Tuck')
+ }
  let note=ttl>0?info:mobileJoinHint();
  show('msg',!!note);if(note)put('msg',note);show('power',mode===11&&angler.phase==='fight'||held&&mode!==6&&mode!==9&&mode!==12&&(mode!==11||angler.phase==='ready'));show('zone',mode===1);$('bar').style.width=(charge*100)+'%';
- put('level',mode===11?'Change bait':botOn||[3,7].includes(mode)?levels[level]+' bot':'Practice');put('club',clubName());
+ put('level',mode===11?'Change bait':mode===12?'Next run':botOn||[3,7].includes(mode)?levels[level]+' bot':'Practice');put('club',clubName());
  let v=mode?guide():touch?'Left pad to walk   ·   Drag to look':'<span><kbd>W A S D</kbd> Move</span><span><kbd>Drag</kbd> Look</span><span><kbd>Shift</kbd> Run</span><span><kbd>M</kbd> Stations</span>';
  if($('controls').dataset.v!==v){$('controls').dataset.v=v;$('controls').innerHTML=v}
 }
@@ -3223,6 +3569,9 @@ function walk(dt){if(menu||!room.hidden){if(mode===11&&linked())boatStep(dt);ret
  if(mode===4&&!rolling&&(!linked()||match.turn===seat))cueAngle+=gain(4,1)*dt*(a*1.6+((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*.27)}
  if(mode<2||session&&mode===7){let speed=(session?2.55*(mode===7?gain(7,2):1):keys.ShiftLeft?7:3.8)*dt/max(1,hypot(a,b)),u=session&&look?atan2(look[0],-look[2]):yaw;
  move((a*cos(u)+b*sin(u))*speed,(a*sin(u)-b*cos(u))*speed)}
+ if(session&&mode===3){
+ let s=seat?-1:1;px=cl(px+s*a*dt*1.65,14.48,17.52);pz=12+s*cl((pz-12)*s-b*dt*1.65,1.55,3.4)
+ }
  if(session&&mode===7){px=cl(px,7.6,16.5);pz=seat?cl(pz,-12.1,-3.31):cl(pz,-2.69,6.1)}
  if(!mode)near=nearby();if(mode===1&&!flight&&abs(pz)>1)rim=pz>0?12.75:-12.75}
 function update(dt){
@@ -3231,6 +3580,7 @@ function update(dt){
  if(!menu||paired){
  time+=dt;ttl-=dt;if(held)charge=mode===1?1-abs(1-(time-chargeStart)*.96%2):min(1,charge+dt*.76);
  for(let i=0;i<Math.ceil(dt*240);i++){let s=dt/Math.ceil(dt*240);if(mode===8)bowlStep(s);if(drib&&!menu)bounceStep(s);if(flight)stepBall(s);if(mode===4&&rolling&&(!paired||!seat))poolStep(s)}
+ if(!session&&mode===3&&!menu)mouseBat(dt);
  if(mode===7&&session&&(!paired||other?.motion||round.pos)){if(!paired||linked()&&!match.end)pickStep(dt)}else if(motionTable()){if(!paired||linked()&&!match.end)tableRally(dt)}else if(mode===3||mode===7){if(!paired)rally(dt);else if(linked()&&!match.end)duelRally(dt)}
  if(!menu&&mode===6&&!cpu.end&&(!paired||linked()&&!match.end))bench(dt);
  challenge(dt);if(cpu.fall)cpu.fall=cpu.fall.filter(f=>(f.t+=dt)<.15)
@@ -3243,7 +3593,7 @@ function basis(){right=[cos(yaw),0,sin(yaw)];forward=[sin(yaw)*cos(pitch),sin(pi
 function desktop(t){if(session)return;requestAnimationFrame(desktop);
  let dt=elapsed(t),a=innerWidth/innerHeight,f=1.55*max(1,.74/a),d=min(devicePixelRatio,1.7,Math.sqrt(2621440/(innerWidth*innerHeight)))*viewScales[tier];
  if(C.width!==Math.round(innerWidth*d)||C.height!==Math.round(innerHeight*d)){C.width=Math.round(innerWidth*d);C.height=Math.round(innerHeight*d)}
- walk(dt);if(mode===9)kartView();if(mode===12)skiView();basis();cameraP=[px,mode===12?skier.y+1.56:mode===9?1.055:mode===10?1.68+(putt.roll?0:hill(putt.d)):1.68,pz];
+ walk(dt);if(mode===9)kartView();if(mode===12)skiView();basis();cameraP=[px,mode===12?skiEye()+1.56:mode===9?1.055:mode===10?1.68+(putt.roll?0:hill(putt.d)):1.68,pz];
  if(mode===4){cameraP=[9,3.94,13.6];pitch=-1.39;yaw=0;basis()}
  if(mode===5)f=2.28;if(mode===10)f=1.37;
  ray=unit(add(add(forward,right,cur[0]*a/f),vertical,cur[1]/f));update(dt);
@@ -3268,12 +3618,12 @@ onkeydown=e=>{if(session||e.repeat)return;
  if(room.hidden&&e.code==='KeyP'){setTune(!tuning);return}
  if(tuning){if(e.code==='Escape')setTune(false);return}
  if(!room.hidden){if(e.code==='Escape')roomOpen(false);if(e.code==='Enter'&&e.target===codeInput&&!peer)openRoom(true);return}keys[e.code]=true;if(e.code==='Escape'){if(menu||shop)toggle();else if(mode)leave();return}if(e.code==='KeyM'){toggle();return}if(menu)return;if(e.code==='KeyE'&&!mode&&near)enter(near,true);
- if(e.code==='Space'){e.preventDefault();down()}if(e.code==='KeyQ'&&mode!==12)option();if(e.code==='KeyR'&&mode!==11){if(mode===9)placeKart(player);else difficulty()};if(/^Digit[0-9]$/.test(e.code))enter(+e.code.slice(-1));if(e.code==='KeyG')enter(10);if(e.code==='KeyL')enter(11);if(e.code==='KeyK')enter(12)}
+ if(e.code==='Space'){e.preventDefault();down()}if(e.code==='KeyQ'&&(mode!==12||snowPhase==='base'))option();if(e.code==='KeyR'&&mode!==11){if(mode===9)placeKart(player);else difficulty()};if(/^Digit[0-9]$/.test(e.code))enter(+e.code.slice(-1));if(e.code==='KeyG')enter(10);if(e.code==='KeyL')enter(11);if(e.code==='KeyK')enter(12)}
 onkeyup=e=>{keys[e.code]=false;if(e.code==='Space')release()};onblur=()=>{keys={};held=false;drag=null;joy=[0,0]}
 function leave(){if(mode===12){enter(11);return}if(mode>=9){
  let s=spots[mode];enter(0);px=s[1];pz=s[2];yaw=s[1]>0?-PI/2:PI/2;pitch=0;if(session&&hmd)align();return}
  let x=px,z=pz,a=yaw,o=origin;enter(0);px=x;pz=z;yaw=a;origin=o;pitch=0}
-$('map').onclick=toggle;$('close').onclick=toggle;$('play').onclick=()=>enter(near,true);$('leave').onclick=leave;$('level').onclick=()=>mode===11?cycleBait():difficulty();$('tackleOpen').onclick=()=>openTackle(true);$('club').onclick=()=>cycleClub();
+$('map').onclick=toggle;$('close').onclick=toggle;$('play').onclick=()=>enter(near,true);$('leave').onclick=leave;$('level').onclick=()=>mode===11||mode===12?option():difficulty();$('tackleOpen').onclick=()=>openTackle(true);$('club').onclick=()=>cycleClub();
 spots.forEach(([s],i)=>{let b=document.createElement('button');b.innerHTML='<b>'+String(i).padStart(2,'0')+'</b>'+(i>=9?'Start ':'')+s;b.onclick=()=>enter(i);$('spots').appendChild(b)})
 
 let inputs={},origin=[0,0,0];
@@ -3282,28 +3632,29 @@ function v3(m,n){return [m[n],m[n+1],m[n+2]]}
 function position(m){return add([px,0,pz],rotate(sub(v3(m,12),origin)))}
 function align(){let m=hmd.transform.matrix;origin=[m[12],m[13]<.6?m[13]-1.62:0,m[14]];yaw-=atan2(-m[8],m[10]);tourPose(m)}
 function xr(t,frame){
- if(!session)return;session.requestAnimationFrame(xr);let dt=elapsed(t),pose=frame.getViewerPose(ref);if(!pose){if(mode===11)helmReset();clearStroke();return}
+ if(!session)return;session.requestAnimationFrame(xr);let dt=elapsed(t),pose=frame.getViewerPose(ref);if(!pose){if(mode===11)helmReset();if(mode===12){clearPoles();stanceRef=null}clearStroke();return}
  if(!hmd){hmd=pose;align()}hmd=pose;let m=pose.transform.matrix;inputs={};let poses={},sources={},tracked={};
  for(let input of session.inputSources){let k=input.handedness;if(k!=='left'&&k!=='right')continue;
  let trackedPose=getPose(frame,input);if(!trackedPose)continue;
  sources[k]=input;tracked[k]=trackedPose;inputs[k]=input.gamepad;poses[k]=frame.getPose(input.targetRaySpace,ref)?.transform.matrix;if(k===(vrSport()?dominant:'right'))activeHand=input}
- if(mode===12){origin[1]=eyeFloor-skier.y;skiView()}if(mode===9){wheelFrame(tracked);kartView()}let a=inputs.left?.axes,b=inputs.right?.axes,dead=v=>abs(v||0)<.18?0:v,stick=dead(b?.[2]);
+ if(mode===12){origin[1]=eyeFloor-skiEye();skiView()}if(mode===9){wheelFrame(tracked);kartView()}let a=inputs.left?.axes,b=inputs.right?.axes,dead=v=>abs(v||0)<.18?0:v,stick=dead(b?.[2]);
  joy=[dead(a?.[2]),dead(a?.[3])];if(!menu&&mode===4&&!rolling&&(!linked()||match.turn===seat))cueAngle+=gain(4,1)*stick*dt*(held?.36:2.1);
  else if(!menu&&(!mode||mode===1||mode===7||mode===11&&!shop&&!gripping()&&angler.phase==='ready')&&abs(stick)>.72&&!snap){yaw+=Math.sign(stick)*PI/6;clearStroke()}
  if(mode===2&&!menu&&!snap&&abs(stick)>.72)cycleClub(Math.sign(stick));snap=abs(stick)>.48;look=mul(rotate(v3(m,8)),-1);walk(dt);if(mode===11)look=mul(rotate(v3(m,8)),-1);head=cameraP=position(m);right=rotate(v3(m,0));vertical=rotate(v3(m,4));forward=look;
  hand=poses.right?position(poses.right):null;left=poses.left?position(poses.left):null;ray=poses.right?mul(rotate(v3(poses.right,8)),-1):look;
- if(vrSport()||mode===11){
+ if(vrSport()||mode===11||mode===12){
  if(tracked.right)hand=add([px,0,pz],rotate(sub(tracked.right.p,origin)));
  if(tracked.left)left=add([px,0,pz],rotate(sub(tracked.left.p,origin)))}
  function input(name,k,i,fn,end){let v=!sources[k]?.hand&&!!inputs[k]?.buttons[i]?.pressed;if(v&&!vrButtons[name])fn();if(!v&&vrButtons[name])end?.();vrButtons[name]=v}
+ if(mode===12)skiMotion(tracked,m,dt);
  if(mode===11)helmFrame(tracked);
  input('board','left',0,()=>{if(mode===11&&!jointMode)toggleBoat()});
  input('tune','left',3,()=>{if(!shop)setTune(!tuning)});
  if(shop){let axis=dead(b?.[3]),step=abs(axis)>.56?Math.sign(axis):0;if(step&&step!==shopStick)shopRow=(shopRow+8+step)%8;shopStick=step}
  if(tuning)tuneStick(stick,dead(b?.[3]),t);
- input('bot','right',3,()=>{if(!menu&&mode===2)difficulty();else if(!menu&&mode===9)placeKart(player);else if(!menu&&mode===11&&!shop&&!held&&angler.phase==='ready'){if(boat.aboard)helmButton();else enter(12)}});input('B','right',5,toggle);input('X','left',4,()=>{if(menu||shop)toggle();else if(mode)leave()});
+ input('bot','right',3,()=>{if(!menu&&mode===12&&snowPhase==='base')difficulty();else if(!menu&&mode===2)difficulty();else if(!menu&&mode===9)placeKart(player);else if(!menu&&mode===11&&!shop&&!held&&angler.phase==='ready'){if(boat.aboard)helmButton();else enter(12)}});input('B','right',5,toggle);input('X','left',4,()=>{if(menu||shop)toggle();else if(mode)leave()});
  input('A','right',4,()=>{if(shop)shopRow=(shopRow+1)%8;else if(tuning)tuneMove(1);else if(menu)selected=(selected+1)%14;else option()});
- input('Y','left',5,()=>{if(mode===11&&!menu)openTackle(!shop);else if(tuning)tuneMove(-1);else if(menu)selected=(selected+13)%14;else if(vrSport())switchSide();else toggle()});
+ input('Y','left',5,()=>{if(mode===12&&!menu){stanceRef=null;clearPoles();if(hmd)align();say('Stance centered',1)}else if(mode===11&&!menu)openTackle(!shop);else if(tuning)tuneMove(-1);else if(menu)selected=(selected+13)%14;else if(vrSport())switchSide();else toggle()});
  handGestures(sources,tracked);
  input('fire','right',0,down,release);
  if(mode===1&&!menu)handsFrame(tracked,t);
