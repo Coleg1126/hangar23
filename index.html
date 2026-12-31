@@ -22,8 +22,8 @@ button,#menu{pointer-events:auto}button,kbd,#controls,#stats,#msg,#action{backgr
 <button id="duo">Multiplayer</button><button id="map"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>Stations</button>
 <button id="enter"><svg viewBox="0 0 24 24"><path d="M5 5h14q3 0 3 3v8q0 3-3 3h-2q-1 0-3-3t-4 0q-2 3-3 3H5q-3 0-3-3V8q0-3 3-3z"/><circle cx="7" cy="11" r="1.6"/><circle cx="17" cy="11" r="1.6"/></svg>Enter VR</button></nav></header>
 <div id="stats" hidden></div><div id="ret"></div><div id="touch" hidden><i></i></div>
-<footer><div id="msg" hidden></div><div id="power" hidden><div id="zone"></div><div id="bar"></div></div><div class="row"><button id="level" hidden></button><button id="play" hidden></button><button id="action" hidden>Play</button></div><div id="controls"></div></footer>
-<div id="menu" hidden><article><div class="row"><h2 id="heading">Choose a station</h2><button id="close" aria-label="Close">×</button></div><div id="spots"></div><button id="vrside" style="width:100%">VR hand · Right</button><p id="help"></p><p><b>Quest controls</b> · Left stick to walk, right stick to turn. B opens stations. A cycles options. Swing in golf and ping pong. Lift and flick to shoot hoops. Y swaps hands. X leaves a game.</p><p>Use short motions with clear space. With bare hands, pinch your free hand to browse, then pinch your playing hand to select.</p></article></div>
+<footer><div id="msg" hidden></div><div id="power" hidden><div id="zone"></div><div id="bar"></div></div><div class="row"><button id="club" hidden>Club</button><button id="level" hidden></button><button id="play" hidden></button><button id="action" hidden>Play</button></div><div id="controls"></div></footer>
+<div id="menu" hidden><article><div class="row"><h2 id="heading">Choose a station</h2><button id="close" aria-label="Close">×</button></div><div id="spots"></div><button id="vrside" style="width:100%">VR hand · Right</button><p id="help"></p><p><b>Quest controls</b> · Left stick to walk, right stick to turn. B opens stations. A changes solo difficulty and restarts the match. In golf, use A for clubs and click the right stick for difficulty. Y changes hands. X exits.</p><p>Use short motions with clear space. Basketball • Push down to dribble, grip to gather, release as you shoot. Darts • Throw and release grip. Pickleball • Swing to serve, let the first two shots bounce. With hand tracking, pinch both hands to leave basketball or pinch the free hand elsewhere.</p></article></div>
 <div id="room" hidden role="dialog" aria-modal="true" aria-labelledby="duoTitle">
 <article>
 <div class="row"><h2 id="duoTitle">Play together</h2><button id="hideRoom" aria-label="Close multiplayer">×</button></div>
@@ -183,7 +183,7 @@ function sphere(n){
 }
 function ball(o,r,c,n=10,bb=false){
  if(bb&&!baking){
-  let e=leatherMesh[tier===0?0:1].slice();e[6]=[o[0],o[1],o[2],r];e[7]=flight?.age?flight.age*.65:0;dynamic.push(e);return
+  let e=leatherMesh[tier===0?0:1].slice();e[6]=[o[0],o[1],o[2],r];e[7]=drib?drib.spin:flight?.age?flight.age*.65:0;dynamic.push(e);return
  }
  let s=sphere(baking?n:tier===0?min(8,n):n),q=rgb(c);
  for(let i=0;i<s.length;i+=7){
@@ -402,13 +402,36 @@ flush();for(let i=-3;i<=3;i++){let z=i*2.3;box(-21.56,.47,z,.69,.9,2.19,metal);b
 flush();// Game lounge
 panel([14,.002,12.96],[17.4,0,0],[0,0,15.45],W,.78,6,5);flush(rubber,8);
 sign('THE   CLUBHOUSE',14,4.73,20.48,13,2.12,PI,'#192a40','#ffce87')
-function table(x,z,w,d,c){box(x,.696,z,w,.125,d,c);block(x,z,w,d);for(let s of [-1,1])for(let i of [-1,1]){box(x+s*(w*.38),.33,z+i*d*.37,.116,.66,.116,black);box(x+s*w*.38,.045,z+i*d*.37,.18,.09,.18,metal)}}
+function table(x,z,w,d,c){box(x,x===9?.639:.696,z,w,x===9?.034:.125,d,c);block(x,z,w,d);for(let s of [-1,1])for(let i of [-1,1]){box(x+s*(w*.38),.33,z+i*d*.37,.116,.66,.116,black);box(x+s*w*.38,.045,z+i*d*.37,.18,.09,.18,metal)}}
 table(16,12,1.525,2.74,0x2155a1);for(let s of [-1,1]){floor(16+.75*s,12,.023,2.74,.76,W);floor(16,12+1.36*s,1.525,.023,.76,W)}floor(16,12,.009,2.74,.76,W);net(16,12,.76,1.78,.152,84)
 table(9,13,1.56,2.82,0x087c70);flush();
 panel([9,.7588,13],[1.29,0,0],[0,0,2.55]);flush(tex(paint(512,512,a=>{
  let g=a.createRadialGradient(256,256,90,256,256,317);g.addColorStop(0,'#139788');g.addColorStop(.73,'#09746b');g.addColorStop(1,'#053d43');a.fillStyle=g;a.fillRect(0,0,512,512);
  for(let i=0;i<37000;i++){a.fillStyle=i%2?'#00192b24':'#ffffff15';a.fillRect(rand()*512,rand()*512,1,2)}
-})),3);for(let s of [-1,1]){box(9+s*.712,.777,13,.15,.099,2.84,0x814536);box(9,.777,13+s*1.344,1.58,.099,.151,0x814536);for(let i=-3;i<=3;i++)floor(9+s*.72,13+i*.316,.017,.017,.83,ice);for(let j=-1;j<=1;j++)disk(9+s*.638,.831,13+j*1.267,.073,0x050a11,18)}
+ a.globalCompositeOperation='destination-out';
+ for(let i of [0,512])for(let j of [0,256,512]){a.beginPath();a.ellipse(i,j,26,13,0,0,T);a.fillStyle='#fff';a.fill()}
+})),6);for(let s of [-1,1]){
+ box(9+s*.734,.709,13,.099,.11,2.84,0x492d28);box(9,.709,13+s*1.37,1.55,.11,.08,0x492d28);
+ for(let i of [-1,1]){
+ box(9+s*.716,.777,13+i*.631,.153,.099,1.123,0x814536);
+ box(9+s*.648,.781,13+i*.631,.022,.052,1.124,0x096256)
+ }
+ box(9,.777,13+s*1.346,1.136,.099,.155,0x814536);
+ box(9,.783,13+s*1.28,1.13,.052,.024,0x096256);
+ for(let i=-3;i<=3;i++)if(i)floor(9+s*.72,13+i*.316,.017,.017,.828,ice);
+ for(let j=-1;j<=1;j++){
+ let x=9+s*.646,z=13+j*1.282;
+ disk(x,.662,z,.068,0x020409,32);
+ for(let k=0;k<24;k++){
+ let pt=(i,r,h)=>[x+cos(i*T/24)*r,h,z+sin(i*T/24)*r];
+ quad(pt(k,.067,.762),pt(k+1,.067,.762),pt(k+1,.066,.662),pt(k,.066,.662),0x050711);
+ quad(pt(k,.067,.762),pt(k+1,.067,.762),pt(k+1,.082,.786),pt(k,.082,.786),0x162127);
+ }
+ }
+}
+const numbers=tex(paint(512,512,a=>{a.textAlign='center';a.textBaseline='middle';a.font='bold 78px Arial';for(let i=1;i<16;i++){
+ let x=(i%4)*128+64,y=Math.floor(i/4)*128+64;circle(a,x,y,60,'#fffcef');a.fillStyle='#0a1223';a.fillText(String(i),x,y+3,102)
+}}));
 for(let x of [9,16]){for(let z of [11.7,13.25])rod([x,8.93,z],[x,4.65,z],.019,black);box(x,4.64,12.5,.51,.21,2.57,black);box(x,4.51,12.5,.46,.05,2.51,0xffe3ae);panel([x,4.482,12.5],[.46,0,0],[0,0,2.5],0xffdf99,1.32)}
 for(let z of [9,14,18]){box(21,.35,z,1.42,.7,3.2,0xa35633);box(21.55,.92,z,.34,.74,3.2,0xb26c3e);for(let j=-1;j<=1;j++)box(20.9,.71,z+j,1.08,.18,.985,0xc27e4d);block(21,z,1.42,3.2)}
 const nums=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
@@ -535,7 +558,7 @@ function startMatch(){
  send({type:'start',state});applyStart(state)
 }
 function applyStart(s){clearStroke();
- match=s;series=s.series.slice();resetStats();pending=false;rackBalls();resetRound();ttl=0;beep(540,.12);
+ match=s;series=s.series.slice();drib=null;owner="";resetStats();pending=false;rackBalls();resetRound();ttl=0;beep(540,.12);
  say(rules(),2.2)
 }
 function rules(){return ['','First to 5 baskets','5 drives each • Target points, then longest carry','First to 7 • Return after the bounce','Alternate shots • Most balls wins','9 darts each • Highest total wins','First to 10 reps','First to 7 • Move sideways to return'][mode]}
@@ -582,7 +605,7 @@ function receive(d){
  }
  if(d.type==='pose'&&other&&d.v===other.v&&valid3(d.p)&&valid3(d.f)){
  other.p=d.p;other.f=d.f;other.l=valid3(d.l)?d.l:null;other.r=valid3(d.r)?d.r:null;
- other.motion=d.motion===true;
+ other.motion=d.motion===true;other.tee=valid3(d.tee)?d.tee:null;
  other.tool=other.motion&&d.tool&&valid3(d.tool.p)&&valid3(d.tool.end)&&valid3(d.tool.n)?{p:d.tool.p,end:d.tool.end,n:d.tool.n}:null;
  other.ball=valid3(d.ball)?d.ball:null;other.lift=Number.isFinite(d.lift)?cl(d.lift):0;
  other.pad=Number.isFinite(d.pad)?cl(d.pad,-3.2,3.2):0;
@@ -590,6 +613,7 @@ function receive(d){
  return}
  if(seat&&d.type==='start'&&validState(d.state)){applyStart(d.state);return}
  if(!linked())return;
+ if(!seat&&d.type==='pick'&&other?.motion)acceptPick(d,1);
  if(!seat&&d.type==='swing'&&other?.motion)acceptStroke(d,1);
  if(!seat&&d.type==='act')decide(d,1);
  if(seat&&d.type==='score'&&validState(d.state)&&d.state.id===match.id){
@@ -600,6 +624,7 @@ function receive(d){
  if(seat&&d.type==='frame'&&d.id===match.id){
  if((mode===3||mode===7)&&d.r&&['x','t','dir','dx','streak'].every(k=>Number.isFinite(d.r[k]))){
  if(d.r.streak>round.streak){beep(555,.06);if(d.r.dir===1)buzz(.2)}
+ if(mode===7&&d.r.going&&d.r.pos&&(!valid3(d.r.pos)||!valid3(d.r.vel)))return;
  round={...d.r,bx:teamPad}
  }
  if(mode===4&&Array.isArray(d.b)&&d.b.length===16&&d.b.every(valid3)){
@@ -611,7 +636,7 @@ function receive(d){
 function sendPose(){
  if(!paired||!forward||wire?.dataChannel?.bufferedAmount>32000)return;
  let p=session?head:[px,1.68,pz];if(!p)return;
- send({type:'pose',v:visit,p,f:forward,l:left,r:hand,ball:flight?.o,motion:vrSport(),tool:vrSport()&&tool&&(!flight||mode!==1)?{p:tool.p,end:tool.end,n:tool.n}:null,lift,pad:teamPad,angle:cueAngle});
+ send({type:'pose',v:visit,p,f:forward,l:left,r:hand,ball:drib?.p||flight?.o,tee:mode===7?pickBall():null,motion:vrSport(),tool:vrSport()&&tool&&(!flight||mode!==1)?{p:tool.p,end:tool.end,n:tool.n}:null,lift,pad:teamPad,angle:cueAngle});
  if(!seat&&linked()){
  if(mode===3||mode===7)send({type:'frame',id:match.id,r:round});
  if(mode===4)send({type:'frame',id:match.id,b:balls.map(b=>[b.x,b.z,+!!b.out]),play:rolling})
@@ -678,6 +703,12 @@ function duelRally(dt){
  }
 }
 function poolTurn(){
+ if(soloBot()){
+ let n=pots-cpu.before;if(cpu.turn)cpu.score+=n;else cpu.mine+=n;
+ if(!n||cpu.scratch)cpu.turn=!cpu.turn;cpu.t=1.28;
+ if(pots===15)finishSolo(cpu.mine,cpu.score);return
+ }
+
  if(!linked()||seat)return;
  match.s[match.turn]+=pots-match.before;match.turn=1-match.turn;match.play=false;
  if(pots>=15)judge();syncMatch();sendPose()
@@ -699,10 +730,10 @@ function buzz(v=.4){try{activeHand?.gamepad.hapticActuators[0].pulse(v,55)}catch
 function say(s,t=2.5){info=s;ttl=t}
 // Samples are in real tracking space before locomotion. A snap turn is never a swing.
 let shaftLength=null,dominant='right',tool=null,history=[],oldTool=null,arm=false,peak=null,pinches={},jointMode=false,strokeTime=0,gripWas=false,previousT=0,actionDelay=0,hitToken='',seq=0;
-const vrSport=()=>!!session&&mode>=1&&mode<=3;
+const vrSport=()=>!!session&&[1,2,3,5,7].includes(mode);
 const activeSport=()=>!menu&&(!paired||linked()&&!match.end)&&!(mode===2&&paired&&match.n[seat]>=5);
 const targetBall=()=>[bay,.109,-20];
-function clearStroke(){tool=oldTool=peak=null;history=[];arm=gripWas=false;previousT=0;hitToken='';actionDelay=.18}
+function clearStroke(){dRelease=false;tool=oldTool=peak=null;history=[];arm=gripWas=false;previousT=0;hitToken='';actionDelay=.18}
 function stance(){shaftLength=null;
  clearStroke();if(!session)return;
  if(mode===2){let side=dominant==='right'?1:-1;px=bay-.76*side;pz=-20;yaw=side*PI/2}
@@ -738,6 +769,15 @@ function makeTool(pose){
   let length=shaftLength??=cl(head[1]*.64,.82,1.22);
   end=add(p,dir,length)
  }
+ if(mode===5)end=add(p,dir,.105);
+ if(mode===7){
+ let side=rotate(pose.normal),face=mul(Z,seat?1:-1);
+ n=pose.bare?unit(side):unit(dir);
+ if(dot(n,face)<0)n=mul(n,-1);
+ let axis=pose.bare?dir:unit(cross(side,dir));
+ if(hypot(...axis)<.2)axis=up;
+ end=add(p,axis,.188)
+ }
  if(mode===3){
   let face=mul(Z,seat?1:-1);
   let axis=unit(add(dir,up,.72));
@@ -753,10 +793,22 @@ function drawTool(t,m,c){
  if(m===1){ball(b,.119,0xed722a,14,true);return}
  if(m===2){
   rod(a,b,.012,silver,8,.008);rod(a,add(a,sub(b,a),.23),.021,black);
-  rod(add(b,X,-.087),add(b,X,.087),.058,navy,10);
+  if(clubIndex>2){
+ let loft=clubs[clubIndex][1]*PI/180,d=[0,.083*cos(loft),.083*sin(loft)];
+ panel(b,[.179,0,0],d,silver);
+ for(let i=-3;i<=3;i++){let p=add(add(b,d,i*.13),Z,-.002);rod(add(p,X,-.073),add(p,X,.073),.0015,navy,4)}
+ rod(add(add(b,d,-.5),X,-.09),add(add(b,d,-.5),X,.09),.012,metal);return}
+ rod(add(b,X,-.087),add(b,X,.087),.058,navy,10);
   rod(add(b,X,-.079),add(b,X,.079),.059,c,8);
   rod(add(add(b,X,-.065),Z,-.05),add(add(b,X,.065),Z,-.05),.012,ice,6);return
  }
+ if(m===7){
+ let axis=unit(sub(b,a)),side=unit(cross(t.n,axis)),u=unit(cross(side,t.n));
+ rod(a,b,.023,0xeeb779);
+ for(let j=0;j<20;j++){let pt=i=>add(add(b,u,.146*cos(i*T/20)),side,.107*sin(i*T/20)),p=pt(j),q=pt(j+1);
+ for(let f of [-.009,.009])tri(add(b,t.n,f),add(p,t.n,f),add(q,t.n,f),f>0?c:navy);
+ quad(add(p,t.n,.01),add(q,t.n,.01),add(q,t.n,-.01),add(p,t.n,-.01),ice)}
+ return}
  rod(add(a,sub(a,b),.28),b,.024,0xc07a42);
  let n=unit(t.n);
  rod(add(b,n,-.014),add(b,n,.014),.115,0xf7dbaf,24);
@@ -766,64 +818,308 @@ function drawTool(t,m,c){
 function closest(a,b,p){
  let d=sub(b,a),t=cl(dot(sub(p,a),d)/max(.000001,dot(d,d)));return add(a,d,t)
 }
+
+// Local challenges. Remote matches keep their own authoritative scores.
+let cpu={},palms={},drib=null,owner='',clubIndex=0,contact='',dRelease=false,botOn=true;
+const clubs=[['Driver',10.5,1],['3W',15,.864],['5W',18,.80],['4i',22,.744],['5i',25,.698],['6i',28,.658],['7i',32,.612],['8i',36,.57],['9i',41,.528],['PW',46,.49],['GW',50,.455],['SW',56,.42],['LW',60,.38]];
+const clubName=()=>clubs[clubIndex][0]+' '+clubs[clubIndex][1]+'°';
+function cycleClub(d=1){if(flight)return;clubIndex=(clubIndex+d+clubs.length)%clubs.length;arm=false;history=[];say(clubName()+' • A next • right stick ±')}
+function soloReset(){
+ cpu={score:0,n:0,t:0,turn:false,best:0,lift:0,live:false,end:'',mine:0};palms={};owner='';drib=null;contact='';dRelease=false;
+ if(!paired){resetStats();if(mode===4)rackBalls();resetRound()}
+}
+function soloBot(){return !paired&&botOn&&[1,2,4,5,6].includes(mode)}
+function finishSolo(a,b){cpu.end=(a>b?'You win':a<b?'Bot wins':'Tie')+'  '+a+' – '+b;say(cpu.end+' • Trigger to replay',4)}
+function difficulty(){clearStroke();
+ if(paired||!mode)return;
+ if(level===2&&![3,7].includes(mode)&&botOn)botOn=false;else {level=botOn?(level+1)%3:0;botOn=true}
+ soloReset();say(botOn?levels[level]+' bot • New match':'Free practice')
+}
+function noiseShot(m){return (Math.random()+Math.random()+Math.random()-1.5)*m}
+function challenge(dt){
+ if(!soloBot()||cpu.end)return;
+ if(mode===4){if(!rolling&&cpu.turn&&(cpu.t-=dt)<=0)botCue();return}
+ if(mode===6){
+ if(lift>.1)cpu.live=true;
+ if(cpu.live){cpu.t+=dt/[2.5,1.97,1.58][level];cpu.lift=.5-.5*cos(cpu.t*T);cpu.score=Math.floor(cpu.t+.5)}
+ if(max(reps,cpu.score)>=10)finishSolo(reps,cpu.score);return
+ }
+ if(mode===1){
+ if(tries)cpu.live=true;
+ if(cpu.live&&(cpu.t-=dt)<=0){
+ cpu.t=[5.6,4.3,3.4][level];let p=[-1.75,2.04,rim-Math.sign(rim)*4.25],error=[.53,.315,.18][level],q=[-4+noiseShot(error),3.05,rim+noiseShot(error)];
+ cpu.throw={p,v:add(sub(q,p),up,4.905),t:0,good:hypot(q[0]+4,q[2]-rim)<.151}
+ }
+ if(cpu.throw){let a=cpu.throw;a.t+=dt;if(a.t>=1){if(a.good)cpu.score++;cpu.throw=null}}
+ if(max(points,cpu.score)>=5)finishSolo(points,cpu.score);return
+ }
+ if(mode===5&&shots>cpu.n){cpu.dartAt=time;
+ let a=[4.8+noiseShot([.52,.28,.14][level]),1.73+.224+noiseShot([.48,.26,.12][level]),20.32];
+ let n=scoreDart(a);cpu.n++;cpu.score+=n;cpu.dart=a;cpu.note='Bot +'+n;
+ if(shots>=9)finishSolo(dartScore,cpu.score)
+ }
+}
+function botGolf(){
+ let target=goals[Math.floor(Math.random()*(4+level*2))],e=[2.8,1.96,1.22][level],x=target[0]+noiseShot(target[2]*e),d=target[1]+noiseShot(target[2]*e);
+ cpu.drive={x,d,t:time,start:bay===18?12:bay+6};let n=rangePoints(x,-20-d);cpu.score+=n;cpu.best=max(cpu.best,Math.round(hypot(x-bay,d)*1.09361));cpu.n++;cpu.note='Bot +'+n;
+ if(cpu.n>=5){finishSolo(rangeScore,cpu.score);if(rangeScore===cpu.score){finishSolo(best,cpu.best);cpu.end+=' yd'}}
+}
+function rangePoints(x,z){let pts=0;for(let [u,d,r] of goals){let q=hypot(x-u,z+20+d)/r;if(q<1)pts=max(pts,10*(5-Math.floor(q*5)))}return pts}
+function challengeText(){
+ if(cpu.end)return cpu.end+' • Replay';
+ let title=levels[level]+' bot '+cpu.score;
+ if(mode===1)return points+' / 5 baskets • '+title+' • '+tries+' shots';
+ if(mode===2)return clubName()+' • '+(held?predict():carry)+' yd • '+cpu.n+'/5 • '+rangeScore+' vs '+title;
+ if(mode===4)return cpu.mine+' vs '+title+' • '+(rolling?'Rolling':cpu.turn?'Bot aiming':'Your turn');
+ if(mode===5)return shots+'/9 • '+dartScore+' vs '+title+' • '+(cpu.note||'');
+ return reps+'/10 • '+title
+}
+// A loose ball alternates between ballistic travel and short contact with either palm.
+function handsFrame(tracked,t){
+ let next={};
+ for(let k of ['left','right']){
+ let pose=tracked[k];if(!pose)continue;
+ let h=makeTool(pose),old=palms[k],dt=old?(t-old.t)/1000:0;
+ h.t=t;h.v=[0,0,0];h.dir=rotate(pose.dir);
+ if(dt>0&&dt<.085){let raw=mul(sub(h.local,old.local),1/dt);if(hypot(...raw)<12)h.v=add(mul(old.v,.38),raw,.62)}
+ next[k]=h
+ }
+ palms=next;
+ if(!owner&&!drib&&!flight)owner=next[dominant]?dominant:Object.keys(next)[0]||'';
+ if(!drib&&!flight&&owner&&next[owner]&&!next[owner].grip){
+ let otherHand=owner==='left'?'right':'left';
+ if(next[otherHand]?.grip&&hypot(...sub(next[otherHand].p,next[owner].end))<.245){owner=otherHand;clearStroke()}
+ }
+ if(!next[owner]&&owner){owner='';clearStroke()}
+}
+function pushBall(h,k){
+ drib={p:add(h.p,up,-.145),v:[h.v[0]*1.07,-cl(1.3-1.42*h.v[1],2.1,7),h.v[2]*1.07],age:0,source:k,spin:0};
+ owner='';peak=null;arm=false;history=[];buzz(.23)
+}
+function bounceStep(dt){
+ if(!drib)return;
+ let d=drib;d.age+=dt;d.spin+=dt*(.7+d.v[0]);
+ if(d.touch){
+ let h=palms[d.touch];
+ if(!h){d.touch='';return}
+ d.hold+=dt;let a=cl(d.hold/.24);
+ d.p=add(add(h.p,up,-.139),d.slide,1-a);d.p=add(d.p,h.dir||Z,.035*sin(PI*a));
+ if(h.grip){owner=d.touch;drib=null;clearStroke();return}
+ if(h.v[1]<-.48){pushBall(h,d.touch);return}
+ if(d.hold>.31){d.touch='';d.v=mul(h.v,.65);d.v[1]=-.35}
+ return
+ }
+ d.v[1]-=9.81*dt;d.p=add(d.p,d.v,dt);
+ if(d.p[1]<.12){d.p[1]=.12;d.v[1]*=-.84;d.v[0]*=.89;d.v[2]*=.89;if(d.v[1]>1)beep(112,.08);d.bounced=true}
+ for(let k of Object.keys(palms)){
+ let h=palms[k],off=sub(d.p,h.p);
+ if((!d.bounced&&d.source===k)||hypot(...off)>.215)continue;
+ if(h.grip){drib=null;owner=k;clearStroke();buzz();return}
+ if(d.v[1]>.1&&off[1]<.035){d.touch=k;d.hold=0;d.slide=[off[0],off[1]+.139,off[2]];buzz(.17);break}
+ }
+ if(d.age>4||hypot(d.p[0]-px,d.p[2]-pz)>3.8){drib=null;owner=''}
+}
+function glove(h,k){
+ let p=h.p,dir=unit(h.dir),side=unit(cross(dir,up));if(hypot(...side)<.5)side=X;
+ let tint=k==='left'?0x69baf3:0xf1ae70;
+ rod(add(p,dir,-.045),add(p,dir,.027),.041,tint,8,.049);
+ for(let j=0;j<4;j++){
+ let a=add(add(p,side,(j-1.5)*.021),dir,.026),b=add(a,dir,.046),c=add(add(b,dir,h.grip?.006:.034),up,h.grip?-.042:-.009);
+ rod(a,b,.011,ice,5);rod(b,c,.01,ice,5,.008)
+ }
+ rod(p,add(add(p,side,k==='left'?.067:-.067),dir,.039),.017,ice,6,.013)
+}
 function hoopRelease(v){
- let speed=hypot(...v),p=tool.end,goal=[-4,3.05,rim],flat=[v[0],0,v[2]],toward=unit([goal[0]-p[0],0,goal[2]-p[2]]);
- if(speed<.76||v[1]<.24||dot(flat,toward)<.22)return false;
- let distance=hypot(goal[0]-p[0],goal[2]-p[2]),h=hypot(...flat),height=goal[1]-p[1];
- // A short wrist motion supplies a regulation-distance throw with mild aim assistance.
- let launch=cl(.89+.38*(atan2(v[1],h)-.79),.64,1.28);
- let t=max(.64,sqrt(2*max(.5,distance*Math.tan(launch)-height)/9.81));
- let required=distance/t,ratio=speed/(1.18+distance*.25);
- let power=cl(1+(ratio-1)*.31,.58,1.4);
- let alignment=dot(unit(flat),toward);
- let aim=unit(add(unit(flat),toward,alignment>.95?2.15:.23));
- let velocity=add(mul(aim,required*power),up,(height/t+4.905*t)*(.82+.18*power));
- flight={o:p.slice(),v:velocity,age:0,scored:false};tries++;buzz();beep(178);
- arm=false;peak=null;history=[];return true
+ if(hypot(...v)<.7||v[1]<.12)return false;
+ let velocity=mul(v,min(2.52,13/hypot(...v)));
+ flight={o:tool.end.slice(),v:velocity,age:0,scored:false};tries++;buzz();beep(178);
+ arm=false;peak=null;history=[];owner='';return true
 }
 function basketballStroke(v,dt){
- if(flight){arm=false;peak=null;return}
+ if(flight||drib){arm=false;peak=null;return}
+ if(!tool.grip&&v[1]<-.85&&tool.p[1]<head[1]-.15){pushBall(palms[owner]||{p:tool.p,v},owner||dominant);return}
  if(tool.p[1]<head[1]-.18||tool.grip)arm=true;
  if(!arm)return;
- let toward=unit([-4-tool.end[0],0,rim-tool.end[2]]);
- if(v[1]>.34&&dot(v,toward)>.24&&hypot(...v)>.8&&tool.p[1]>head[1]-.45){
-  if(!peak||hypot(...v)>=.985*hypot(...peak.v))peak={v,age:0}
- }
+ if(v[1]>.32&&hypot(...v)>.8&&tool.p[1]>head[1]-.49&&(!peak||hypot(...v)>.97*hypot(...peak.v)))peak={v,age:0};
  if(!peak)return;peak.age+=dt;
- let releasing=gripWas&&!tool.grip,follow=!tool.grip&&tool.p[1]>head[1]-.21&&(hypot(...v)<hypot(...peak.v)*.8||peak.age>.074);
- if(releasing||follow){hoopRelease(peak.v);peak=null}
- else if(peak.age>.165)peak=null
+ if(!tool.grip&&(gripWas||tool.p[1]>head[1]-.22&&(hypot(...v)<hypot(...peak.v)*.79||peak.age>.089)))hoopRelease(peak.v);
+ else if(peak.age>.137)peak=null
+}
+function fireDart(p,v){
+ if(flight||cpu.end&&!paired||linked()&&match.n[seat]>=9)return;
+ if(darts.length>=3)darts=[];
+ flight={o:p.slice(),v:v.slice(),age:0};buzz(.18);beep(410,.04)
+}
+function dartStroke(v){
+ if(flight)return;
+ if(tool.grip){dRelease=true;return}
+ if(dRelease&&gripWas){dRelease=false;fireDart(tool.end,mul(v,min(2.9,18/max(.01,hypot(...v)))))}
+}
+function golfLaunch(speed,angle,attack,offset,depth,face){
+ let [,loft,factor]=clubs[clubIndex],path=cl(angle,-.85,.85),diff=cl(face-path,-.55,.55);
+ let fat=depth<-.039,thin=depth>.032,loss=(fat?.56:thin?.81:1)*cl(1-abs(offset)*2.4,.57,1);
+ let launch=cl(loft*.0148+.066+attack*.32-(thin?.24:0),.045,1.16);
+ let heading=path+.66*diff-offset*.64;
+ let vel=cl(speed,1,74)*factor*loss;
+ let side=cl(diff*.29-offset*.41,-.14,.14);
+ contact=(fat?'Fat':thin?'Thin':abs(offset)>.057?'Off center':'Flush')+' • '+(abs(side)<.019?'Straight':(side>0)===(dominant==='right')?'Slice':'Hook')+' • '+Math.round(launch*180/PI)+'° launch';
+ flight={o:targetBall(),v:[sin(heading)*vel*cos(launch),vel*sin(launch),-cos(heading)*vel*cos(launch)],age:0,curve:side,lift:cl(.042-loft*.00065,0,.04)};
+ trail=[];carry=0;arm=false;buzz(.78);beep(1300,.12,.08,140);say(contact,3)
 }
 function golfStroke(v){
  if(flight)return;
- let b=targetBall(),hit=closest(oldTool.end,tool.end,b);
- if(tool.end[2]>b[2]+.15)arm=true;
- if(!arm||-v[2]<.47||hypot(...sub(hit,b))>.168)return;
- let a=cl(atan2(v[0],-v[2])*.58+(b[0]-hit[0])*.8,-.68,.68);
- let speed=cl(5+Math.pow(max(0,-v[2]),.86)*11.8,7,62),elev=cl(.345+.11*atan2(v[1],-v[2]),.22,.52);
- flight={o:b,v:[sin(a)*speed*cos(elev),speed*sin(elev),-cos(a)*speed*cos(elev)],age:0};
- trail=[];carry=0;arm=false;buzz(.78);beep(1300,.12,.08,140)
+ let b=targetBall(),hit=closest(oldTool.end,tool.end,b),off=sub(hit,b);
+ if(tool.end[2]>b[2]+.14)arm=true;
+ if(!arm||-v[2]<.46||hypot(...off)>.145||oldTool.end[2]<b[2]-.05||tool.end[2]>b[2]+.045)return;
+ let path=atan2(v[0],-v[2]),face=atan2(tool.n[0],-tool.n[2]);
+ if(abs(face)>PI/2)face-=Math.sign(face)*PI;
+ golfLaunch(74*(1-Math.exp(-hypot(...v)/5.6)),path,atan2(v[1],-v[2]),off[0],off[1],face)
 }
-function sampleMotion(t,pose){
+
+// Host advances the ball. Both headsets test their own swept paddle against it.
+function pickBall(){
+ if(round.going)return round.pos;
+ let i=paired?match?.turn:0;
+ if(i!==seat&&paired)return other?.tee||[12,1,-3+(i?-7:7)];
+ return [px+(dominant==='right'?1:-1)*(seat?-1:1)*.28,1.04,pz+(seat?1:-1)*.64]
+}
+function pickleStroke(v){
+ let r=round,i=seat,side=i?-1:1;
+ if(!r||r.done||r.going&&(r.last===i||(r.pos[2]+3)*side<0)||!r.going&&paired&&match.turn!==i)return;
+ let p=pickBall(),delta=sub(p,closest(oldTool.end,tool.end,p)),n=tool.n;
+ if(abs(dot(delta,n))>.099||hypot(...delta)>.194||-side*v[2]<.12)return;
+ let id='pb'+(r.arc||0);if(hitToken===id)return;
+ let incoming=r.vel||[0,0,0],speed=max(.1,-side*v[2]),pace=cl(1.95*speed+.43*abs(incoming[2])+1,1.2,24);
+ let vel=[v[0]*1.13+n[0]*pace*.65,cl(2.17+v[1]*1.42+pace*(.165+n[1]*.62),-7,12),-side*pace];
+ let d={type:'pick',arc:r.arc||0,id:match?.id,p,vel,spin:cl(v[1]*.5,-2,2)};
+ if(seat)send(d);else acceptPick(d,0);
+ hitToken=id;buzz(.38);beep(520,.07)
+}
+function acceptPick(d,i){
+ let r=round;
+ if(mode!==7||r.done||paired&&(!linked()||match.end||match.id!==d.id)||d.arc!==(r.arc||0)||!valid3(d.vel)||!valid3(d.p)||!Number.isFinite(d.spin))return;
+ if(r.going?(r.last===i||hypot(...sub(r.pos,d.p))>3):paired&&match.turn!==i)return;
+ if((d.p[2]+3)*(i?-1:1)<0||abs(d.p[0]-12)>6||abs(d.p[2]+3)>10||hypot(...d.vel)>35)return;
+ if(r.going&&!r.bounces&&(r.streak<2||abs((i&&other?.p?other.p[2]:pz)+3)<2.13))return picklePoint(1-i,r.streak<2?'Let it bounce':'Kitchen volley');
+ if(r.going)r.streak++;else r.streak=0;
+ Object.assign(r,{x:d.p[0]-12,going:true,last:i,vel:d.vel,pos:d.p.slice(),spin:cl(d.spin,-2,2),bounces:0,t:0,arc:++seq,dir:i?1:-1});
+ if(paired){match.play=true;sendPose()}
+}
+function picklePoint(w,why){
+ let r=round;r.going=false;r.arc=++seq;r.vel=null;r.pos=null;
+ if(paired){match.s[w]++;match.turn=1-w;match.play=false;if(max(...match.s)>=7)judge();syncMatch();sendPose()}
+ else {if(w)r.bot++;else r.me++;r.done=max(r.me,r.bot)>=7}
+ say((r.done?'Match • ':'')+(w?'Opponent scores':'Your point')+' • '+why,1.8);beep(w?230:840)
+}
+function pickBot(dt){
+ let r=round,p=r.pos,v=r.vel;
+ let reach=[2.3,3.6,5.2][level]*dt;
+ let dest=cl(p[0]+v[0]*.27-12,-3.35,3.35);
+ r.bx+=cl(dest-r.bx,-reach,reach);
+ r.bz??=-9.2;r.bz+=cl(cl(p[2]+v[2]*.18,-10.5,-5.6)-r.bz,-reach,reach);
+ if(r.bounces!==1||abs(p[0]-12-r.bx)>.74||abs(p[2]-r.bz)>.83||p[1]<.4||p[1]>1.65)return;
+ let x=12+noiseShot([1.15,1.83,2.26][level]),z=1.6+noiseShot(1.1),t=[1.49,1.29,1.1][level];
+ acceptPick({arc:r.arc,p,vel:[(x-p[0])/t,(.07-p[1])/t+4.905*t,(z-p[2])/t],spin:0},1);beep(550,.08)
+}
+function pickStep(dt){
+ let r=round;if(seat||!r.going)return;
+ if(!paired&&!r.last)pickBot(dt);
+ let p=r.pos,v=r.vel;if(!p)return;
+ for(let left=dt;left>0;left-=1/180){
+ let ds=min(left,1/180),old=p[2];r.t+=ds;
+ v[1]-=(9.81+r.spin)*ds;for(let j=0;j<3;j++)p[j]+=v[j]*ds;
+ if((old+3)*(p[2]+3)<=0&&p[1]<.947&&abs(p[0]-12)<3.42)return picklePoint(1-r.last,'Net');
+ if(p[1]<.057&&v[1]<0){
+ if(r.bounces)return picklePoint(r.last,'Double bounce');
+ if((p[2]+3)*(r.last?1:-1)<=0||abs(p[2]+3)>6.71||abs(p[0]-12)>3.05)return picklePoint(1-r.last,'Out');
+ if(!r.streak&&abs(p[2]+3)<2.13)return picklePoint(1-r.last,'Short serve');
+ r.bounces++;p[1]=.057;v[1]*=-.71;v[0]*=.87;v[2]*=.87;beep(370,.045)
+ }
+ if(abs(p[2]+3)>10||abs(p[0]-12)>6||r.t>4)return picklePoint(r.bounces?r.last:1-r.last,r.bounces?'Unreturned':'Out')
+ }
+}
+function drawPick(){
+ let r=round,b=pickBall();
+ if(tool)drawTool(tool,7,orange);
+ if(paired&&other?.tool)drawTool(other.tool,7,blue);
+ else if(!paired){
+ let z=r.bz||-9.2,x=12+r.bx,y=r.going&&!r.last?cl(b[1],.47,1.48):1;
+ paddle(x,y,z,blue,1.25);robot(x-.3,z-.54,[x,y,z])
+ }
+ if(b){ball(b,.057,0xedff35,12);disk(b[0],.022,b[2],.052,navy,10)}
+}
+function robot(x,z,h){
+ let p=[x,1.4,z];rod([x,.8,z],p,.143,navy,8,.224);ball([x,1.64,z],.164,blue);
+ rod([x-.115,1.65,z+.125],[x+.115,1.65,z+.125],.047,black);
+ rod(p,h,.055,blue);for(let d of [-1,1])rod([x+d*.08,.81,z],[x+d*.22,.08,z+d*.13],.069,metal)
+}
+// Pocket jaws narrow the opening at cushion level. Only a center crossing the throat drops.
+const holes=[[-.648,0],[.648,0],[-.646,-1.282],[.646,-1.282],[-.646,1.282],[.646,1.282]];
+function cushion(b){
+ let x=abs(b.x),z=abs(b.z),corner=x>.559&&z>1.192,side=z<.073&&x>.6;
+ if(side&&x>.639&&z<.041||corner&&x+z>1.874&&abs((x-.638)-(z-1.267))<.063)return true;
+ for(let [u,w] of [[.638,.067],[.638,1.195],[.566,1.267]]){
+ let dx=x-u,dz=z-w,d=hypot(dx,dz);
+ if(d>=.033||!d)continue;
+ let a=dx/d*Math.sign(b.x),c=dz/d*Math.sign(b.z),v=b.u*a+b.v*c;
+ b.x+=a*(.033-d);b.z+=c*(.033-d);
+ if(v<0){b.u-=1.69*v*a;b.v-=1.69*v*c}
+ }
+ if(x>.609&&!(side&&z<.044||corner&&z>1.221&&x<.664)){b.x=Math.sign(b.x)*.609;b.u=-Math.sign(b.x)*abs(b.u)*.82}
+ if(z>1.238&&!(corner&&x>.593&&z<1.294)){b.z=Math.sign(b.z)*1.238;b.v=-Math.sign(b.z)*abs(b.v)*.82}
+}
+function botCue(){
+ let cue=balls[0],start=[cue.x,0,cue.z],bestCost=Infinity,power=.5,choice=0;
+ for(let b of balls.slice(1)){
+ if(b.out)continue;
+ let pos=[b.x,0,b.z];
+ for(let [x,z] of holes){
+ let target=[x,0,z],out=unit(sub(target,pos)),ghost=add(pos,out,-.0575),line=sub(ghost,start),l=hypot(...line),run=hypot(...sub(pos,target)),angle=dot(unit(line),out);
+ let cost=l+run+3*(1-angle)+(angle<.25?8:0)+Math.random()*[2,1,.25][level];
+ for(let q of balls.slice(1))if(q!==b&&!q.out){
+ let p=[q.x,0,q.z];if(hypot(...sub(p,closest(start,ghost,p)))<.058)cost+=15;
+ if(hypot(...sub(p,closest(pos,target,p)))<.058)cost+=5
+ }
+ if(cost<bestCost){bestCost=cost;choice=atan2(line[0],-line[2]);power=cl((sqrt(1.4*(l+run/max(.15,angle*angle)))+.32)/4.4,.24,.88)}
+ }
+ }
+ cueAngle=choice+noiseShot([.095,.036,.009][level]);strike(power)
+}
+function numberBalls(){
+ if(mode!==4)return;
+ flush();
+ for(let i=1;i<=15;i++){
+ let b=balls[i];if(b.out)continue;
+ let p=[9+b.x,.788,13+b.z],dir=unit(sub(cameraP,p)),side=unit(cross(vertical,dir)),down=unit(cross(side,dir)),o=add(p,dir,.0292);
+ let n=data.length;panel(o,mul(side,.035),mul(down,.035));
+ for(let j=n;j<data.length;j+=8){data[j+6]=(i%4+data[j+6])/4;data[j+7]=(Math.floor(i/4)+data[j+7])/4}
+ }
+ flush(numbers,6)
+}
+function sampleMotion(t,pose){if(!paired&&cpu.end)return;
  if(!vrSport()||!pose||menu){if(tool)clearStroke();return}
  let dt=(t-previousT)/1000;previousT=t;
  oldTool=tool;tool=makeTool(pose);
  if(!oldTool||dt<=0||dt>.09||oldTool.bare!==tool.bare||hypot(...sub(tool.local,oldTool.local))>dt*24+.045){
   history=[];peak=null;arm=false;actionDelay=.12;gripWas=tool.grip;return
  }
- history.push({p:tool.local,t});while(history.length>2&&t-history[0].t>(mode===1?78:43))history.shift();
+ history.push({p:tool.local,t});while(history.length>2&&t-history[0].t>(mode===1?70:mode===5?55:43))history.shift();
  let first=history[0],v=mul(sub(tool.local,first.p),1000/max(1,t-first.t));actionDelay-=dt;
  if(actionDelay<=0&&activeSport()&&history.length>=2){
   if(mode===1)basketballStroke(v,dt);
   if(mode===2)golfStroke(v);
-  if(mode===3)pingStroke(v)
+  if(mode===3)pingStroke(v);
+  if(mode===5)dartStroke(v);
+  if(mode===7&&(!paired||other?.motion))pickleStroke(v)
  }
  gripWas=tool.grip
 }
 function motionHelp(){
  if(!tool)return 'Show your '+dominant+' hand or controller';
- if(mode===1)return flight?'Lower your hand for the next ball':'Lift and flick toward the rim • Release grip or follow through';
- if(mode===2)return flight?'Look '+(dominant==='right'?'left':'right')+' to follow the ball':'Look down • Short backswing, sweep toward the flags';
+ if(mode===5)return 'Grip or pinch • Throw forward and let go';
+ if(mode===7&&paired&&!other?.motion)return 'Point sideways • Trigger serves';if(mode===7)return round.done?'Trigger for rematch':!round.going?(paired&&match.turn!==seat?'Their serve':'Swing through yellow ball • Left stick moves'):round.streak<2?'Let it bounce before returning':'No volleys inside the kitchen';
+ if(mode===1)return flight?'Lower hand for next ball':drib?'Meet the bounce • Grip to gather':'Open hand down to dribble • Lift and release to shoot';
+ if(mode===2)return flight?'Look '+(dominant==='right'?'left':'right')+' to follow the ball':clubName()+' • A club • Swing through tee';
  if(!paired&&round.done)return 'Trigger or pinch for a rematch';
  if(!round.going)return paired&&match.turn!==seat?otherLabel()+' serves next':'Swing through the yellow ball to serve';
  return 'Swing forward after the bounce • Angle your return'
@@ -904,35 +1200,38 @@ function handGestures(sources,poses){
   let p=poses[k],downNow=!!(p?.bare&&p.grip),edge=downNow&&!pinches[k];
   pinches[k]=downNow;
   if(!edge)continue;
-  if(k===(dominant==='left'?'right':'left')){if(menu)selected=(selected+1)%8;else toggle();continue}
-  if(menu||!mode||linked()&&match.end||mode===3&&round?.done)down()
+  if(mode===1&&!menu&&!cpu.end&&!match?.end){
+ if(poses.left?.grip&&poses.right?.grip){toggle();return}continue}
+ if(mode===2&&!menu&&k===dominant&&!flight&&!match?.end){cycleClub();continue}if(k===(dominant==='left'?'right':'left')){if(menu)selected=(selected+1)%8;else toggle();continue}
+  if(menu||!mode||linked()&&match.end||(mode===3||mode===7)&&round?.done||cpu.end)down()
  }
 }
 
 
-function resetRound(){round={me:0,bot:0,going:false,bx:0,dx:0,streak:0,done:false,rx:0}}
+function resetRound(){round={x:0,t:0,dir:1,me:0,bot:0,going:false,bx:0,dx:0,streak:0,done:false,rx:0}}
 function enter(m,local=false){
- let s=spots[m];mode=m;menu=false;held=false;flight=null;trail=[];cur=[0,0];ttl=0;charge=0;selected=m;keys={};joy=[0,0];drag=null;lift=0;ready=true;baseH=null;
+ let s=spots[m];mode=m;soloReset();menu=false;held=false;flight=null;trail=[];cur=[0,0];ttl=0;charge=0;selected=m;keys={};joy=[0,0];drag=null;lift=0;ready=true;baseH=null;
  bay=m===2&&local?cl(Math.round(px/6)*6,6,18):12;
  if(!(m===1&&local)){px=m===2?bay:s[1];pz=s[2];yaw=s[3];pitch=s[4]}
  if(paired&&m===1){px=seat?-2.95:-5.05;pz=-8.54}if(m===1){rim=pz>0?12.75:-12.75;yaw=atan2(-4-px,pz-rim);pitch=Math.atan2(1.37,hypot(px+4,pz-rim))}
  if(m===3||m===7)resetRound();
  if(m===4){cueAngle=0;rolling=false;for(let b of balls){b.u=0;b.v=0}if(balls[0].out)resetCue()}
  if(paired)joinStation();stance();if(session&&hmd)align();
- $('menu').hidden=true;$('leave').hidden=!m;$('ret').hidden=!!m;$('level').hidden=paired||!(m===3||m===7||m===4||m===5||m===6);$('touch').hidden=!touch||m>1;$('action').hidden=!touch||!m||m===3||m===7||m===5||m===6;
+ $('menu').hidden=true;$('leave').hidden=!m;$('ret').hidden=!!m;$('level').hidden=paired||!m;$('club').hidden=m!==2;$('touch').hidden=!touch||m>1;$('action').hidden=!touch||!m||m===3||m===7||m===5||m===6;
  $('action').textContent=m===6?'Press':'Hold';
  $('loc').textContent=s[0];$('stats').hidden=!m;
 }
-function option(){if(paired)return;if(mode===3||mode===7){level=(level+1)%3;resetRound();say(levels[level]+' bot • New match')}if(mode===4)rackBalls();if(mode===5){darts=[];dartScore=0;shots=0}if(mode===6)reps=0}
+function option(){if(mode===2)cycleClub();else difficulty()}
 function toggle(){clearStroke();menu=!menu;selected=mode;held=false;charge=0;$('menu').hidden=!menu||!!session;$('heading').textContent='Choose a station';$('help').textContent='Select a game to jump in, or walk up to equipment and press E. Use M for this menu and Esc to leave a game.'}
 function nearby(){if(px>2.6&&pz< -16.6)return 2;if(abs(px+4)<8.6&&abs(pz)<15)return 1;if(abs(px-12)<4.85&&abs(pz+3)<8.4)return 7;if(abs(px+18)<3&&abs(pz)<3.5)return 6;if(abs(px-4.8)<2.2&&pz>16.1)return 5;for(let i of [3,4])if(abs(px-spots[i][1])<2.5&&abs(pz-spots[i][2]+2)<3.4)return i;return 0}
 function move(dx,dz){let ok=(x,z)=>abs(x)<22.22&&abs(z)<20.5&&!blocks.some(([u,v,w,h])=>abs(x-u)<w&&abs(z-v)<h);if(ok(px+dx,pz))px+=dx;if(ok(px,pz+dz))pz+=dz}
 function predict(){
-let v=13+49*charge,vy=v*.34;
-return Math.round(v*.94*(vy+sqrt(vy*vy+4.709))/9.81*1.09361)
+ let [,l,k]=clubs[clubIndex],v=(5+69*charge)*k,a=l*.0148+.066,x=v*cos(a),y=v*sin(a),z=0,h=.109;
+ for(let i=0;i<260&&h>-.12;i++){let speed=hypot(x,y);x*=1-.00166*speed*.05;y+=(cl(.042-l*.00065,0,.04)*speed-9.81-.00166*speed*y)*.05;z+=x*.05;h+=y*.05}
+ return Math.round(z*1.09361)
 }
 function count(n,unit){return n+' '+unit+(n===1?'':'s')}
-function status(){if(paired)return duelStatus();
+function status(){if(soloBot())return challengeText();if(paired)return duelStatus();
  switch(mode){
  case 1:return points+' / '+tries+' made   ·   '+Math.round(100*points/max(1,tries))+'%';
  case 2:return held?'Projected '+predict()+' yd   •   '+Math.round(charge*100)+'% power':'Carry '+carry+' yd    •    Best '+best+' yd    •    '+rangeScore+' pts';
@@ -942,58 +1241,72 @@ function status(){if(paired)return duelStatus();
  case 6:return count(reps,'rep')+'    •    '+count(Math.floor(reps/10),'set');
  default:return near?spots[near][0]:'Free roam'
  }}
-function guide(){if(vrSport()&&activeSport())return motionHelp();let dg=duelGuide();if(dg)return dg;let vr=!!session,btn=vr?'trigger':touch?'tap':'click',press=vr?'Hold trigger':touch?'Hold button':'Hold click';
+function guide(){if(soloBot()&&cpu.end)return 'Trigger or click to replay';if(vrSport()&&activeSport())return motionHelp();let dg=duelGuide();if(dg)return dg;let vr=!!session,btn=vr?'trigger':touch?'tap':'click',press=vr?'Hold trigger':touch?'Hold button':'Hold click';
  switch(mode){
  case 1:return (vr?'Point':'Aim')+' at hoop  ·  '+press+' and release in green';
  case 2:return (vr?'Point downrange':'Aim left or right')+'  ·  '+press+' for power, release to drive';
  case 3:case 7:return round.done?btn+' for rematch':!round.going?btn+' to serve   ·   First to 7':(vr?'Point left or right':touch?'Slide sideways':'Move mouse sideways')+' to return the ball';
  case 4:return rolling?'Balls in motion':pots===15?'Table clear! '+(vr?'A':'Reset')+' to rack':(vr?'Right stick aims':'Move sideways to aim')+'  ·  '+press+' to shoot';
- case 5:return (vr?'Point at board':'Aim at board')+'  ·  '+btn+' to throw  ·  3 per round';
+ case 5:return (vr?'Point at board':'Aim at board')+'  ·  '+press+' for speed • Aim above target';
  case 6:return vr?'Hold both grips • raise and lower hands together':'Hold to lift   ·   Release to lower   ·   10 reps per set';
  default:return vr?(near?'Trigger to play':'Left stick walk   •   Right stick turn'):''
  }}
 function press(){if(menu){if(session)enter(selected);return}if(!mode){if(near)enter(near,true);else if(session)toggle();return}
- if(vrSport()&&activeSport()){if(mode===3&&!paired&&round.done){resetRound();clearStroke()}return}
+ if(soloBot()&&cpu.end){soloReset();clearStroke();return}
+ if(soloBot()&&mode===4&&cpu.turn)return;
+ if(vrSport()&&activeSport()&&!(mode===7&&paired&&!other?.motion)){if((mode===3||mode===7)&&!paired&&round.done){resetRound();clearStroke()}return}
  if(paired&&multiplayerPress())return;
  if(flight||rolling&&mode===4)return;
  if(mode===3||mode===7){if(round.done)resetRound();if(!round.going)serve();return}
- if(mode===5){if(darts.length===3)darts=[];if(!session){let f=2.28;ray=unit(add(add(forward,right,cur[0]*innerWidth/innerHeight/f),vertical,cur[1]/f))}throwDart();return}
+ 
  held=true;charge=0}
-function release(){if(!held)return;held=false;let p=charge;charge=0;if(!session&&mode===1)shoot(p);if(!session&&mode===2)drive(p);if(mode===4){if(paired)duelAction('cue',p,cueAngle);else strike(p)}}
+function release(){if(!held)return;held=false;let p=charge;charge=0;if(!session&&mode===5)fireDart(cameraP,mul(ray,3+13*p));if(!session&&mode===1)shoot(p);if(!session&&mode===2)drive(p);if(mode===4){if(paired)duelAction('cue',p,cueAngle);else strike(p)}}
 function plane(z){let a=session&&hand?hand:cameraP,b=ray,k=(z-a[2])/(b[2]||.00001);return k>0?add(a,b,k):[a[0]+50,0,z]}
 function shotAim(){let r=plane(rim);return [cl(r[0],-12,4),cl(r[1],0,9),rim]}
 function shoot(p){let aim=shotAim(),s=hand||add(add(cameraP,forward,.48),up,-.32),dist=hypot(-4-s[0],rim-s[2]),t=.78+dist*.068,err=max(0,abs(p-.63)-.063)*Math.sign(p-.63);
  let x=aim[0]+4,y=aim[1]-3.05,n=unit([-4-s[0],0,rim-s[2]]),dest=add([-4+(abs(x)<.29?x*.29:x),3.05,rim],n,err*(dist+1)*.94+(abs(y)<.34?0:y*.55));
  flight={o:s,v:add(mul(sub(dest,s),1/t),up,4.905*t),age:0,scored:false};tries++;beep(178);buzz()}
-function drive(p){let a=cl(atan2(ray[0],-ray[2]),-.7,.7),speed=13+p*49;
- flight={o:[bay,.12,-20],v:[sin(a)*speed*.94,speed*.34,-cos(a)*speed*.94],age:0};trail=[];carry=0;beep(1300,.12,.08,140);buzz(.9)}
-function throwDart(){let a=plane(20.32),o=hand||add(cameraP,forward,.32),t=.32;flight={o,v:add(mul(sub(a,o),1/t),up,4.905*t),age:0,end:a};beep(700)}
+function drive(p){let a=cl(atan2(ray[0],-ray[2]),-.7,.7);golfLaunch(5+69*p,a,0,0,0,a)}
 function scoreDart(a){let x=4.8-a[0],y=a[1]-1.73,r=hypot(x,y)/.48*256,n=nums[Math.floor((atan2(x,y)+T+PI/20)/(PI/10))%20];return r<9?50:r<20?25:r>200?0:r>=187?2*n:r>=113&&r<=126?3*n:n}
-function stepBall(dt){let f=flight;let old=f.o;f.age+=dt;f.o=add(add(old,f.v,dt),up,-4.905*dt*dt);f.v[1]-=9.81*dt;let [x,y,z]=f.o;
+function stepBall(dt){let f=flight;
+ if(mode===2){let speed=hypot(...f.v);f.v[0]+=f.curve*speed*dt;f.v[1]+=f.lift*speed*dt;f.v=mul(f.v,1-.00166*speed*dt)}
+ let old=f.o;f.age+=dt;f.o=add(add(old,f.v,dt),up,-4.905*dt*dt);f.v[1]-=9.81*dt;let [x,y,z]=f.o;
 if(mode===1){
+if(session&&!f.scored){
+ let r=hypot(x+4,z-rim)||.000001,normal=[(x+4)*(1-.232/r),y-3.05,(z-rim)*(1-.232/r)],dist=hypot(...normal);
+ if(dist<.135){
+ let n=unit(normal),vn=dot(n,f.v);
+ if(vn<0){f.v=add(f.v,n,-1.61*vn);f.o=add(f.o,n,.135-dist);if(vn<-.6)beep(270,.05)}
+ }
+}
 if(old[1]>=3.05&&y<3.05&&!f.scored){let r=hypot(x+4,z-rim);
- if(r<.166){points++;f.scored=true;completeAttempt(1);beep(690,.3,.08,1230);say('Bucket!   +1');buzz(.7)}
- else if(r<.36&&!f.hit){f.hit=true;f.v[1]*=-.57;f.v[0]+=(x+4)*4;f.v[2]+=(z-rim)*4;beep(273)}}
+ if(r<(session?.118:.166)){points++;f.scored=true;completeAttempt(1);beep(690,.3,.08,1230);say('Bucket!   +1');buzz(.7)}
+ else if(!session&&r<.36&&!f.hit){f.hit=true;f.v[1]*=-.57;f.v[0]+=(x+4)*4;f.v[2]+=(z-rim)*4;beep(273)}}
  if(!f.bank&&abs(x+4)<.98&&y>2.97&&y<4.15&&(z-rim)*Math.sign(rim)>.25&&(old[2]-rim)*Math.sign(rim)<=.25){f.bank=true;f.v[2]*=-.58;beep(200)}
  if(y<.12){f.o[1]=.121;f.v[1]*=-.58;beep(118,.13);if(!f.bounce&&!f.scored)say('Miss',1.25);f.bounce=true}
  if(f.age>3.2||f.bounce&&f.v[1]<-.4)flight=null;
 }else if(mode===2){
  if(!trail.length||hypot(...sub(f.o,trail[trail.length-1]))>1.1)trail.push(f.o);
  carry=Math.round(hypot(x-bay,z+20)*1.09361);
- if(y<-.12){let pts=0;for(let [u,d,r] of goals){let q=hypot(x-u,z+20+d)/r;if(q<=1)pts=max(pts,10*(5-Math.floor(q*5)))}rangeScore+=pts;completeAttempt(pts,carry);best=max(best,carry);say(carry+' yd carry   •   '+(pts?'Target +'+pts:'Off target')+'   •   '+(abs(x-bay)<.457?'On line':Math.round(abs(x-bay)*1.094)+' yd '+(x>=bay?'right':'left')),5);beep(pts?850:260,.3);flight=null}
-}else if(mode===5&&f.age>=.32){let a=f.end,n=scoreDart(a);shots++;dartScore+=n;completeAttempt(n);darts.push(a);say((n===50?'Bullseye! ':n?'Hit ':'Miss ')+'+'+n+(darts.length===3?'   •   Round '+darts.reduce((s,d)=>s+scoreDart(d),0):''));flight=null;beep(300);buzz()}
+ if(y<-.12){let pts=rangePoints(x,z);rangeScore+=pts;completeAttempt(pts,carry);best=max(best,carry);
+ if(soloBot())botGolf();
+ if(!cpu.end)say(contact+' • '+carry+' yd • +'+pts+(soloBot()?' • '+cpu.note:''),4);
+ beep(pts?850:260,.3);flight=null}
+}else if(mode===5&&(z>=20.32||y<=0||f.age>2)){
+ let a=z>=20.32?add(old,sub(f.o,old),cl((20.32-old[2])/(z-old[2]||1))):null,n=a?scoreDart(a):0;
+ shots++;dartScore+=n;completeAttempt(n);if(a)darts.push(a);
+ say((n===50?'Bullseye! ':n?'Hit ':'Miss ')+'+'+n+' • '+hypot(...f.v).toFixed(1)+' m/s');flight=null;beep(300);buzz()}
 }
 const pcols=[0xfffbef,0xf8ca25,0x2364e6,0xff4534,0x8744ba,0xf58920,0x26b879,0x9d1b33,0x111927];
 function rackBalls(){balls=[];strokes=0;pots=0;rolling=false;cueAngle=0;held=false;for(let i=0;i<16;i++)balls.push({x:0,z:.72,u:0,v:0,c:pcols[i>8?i-8:i]});let n=1;for(let i=0;i<5;i++)for(let j=0;j<=i;j++){let b=balls[n++];b.z=-.54-i*.052;b.x=(j-i*.5)*.059}}
 rackBalls();
 function resetCue(){let b=balls[0];b.out=false;b.z=.72;b.x=0;while(balls.slice(1).some(q=>!q.out&&hypot(q.x-b.x,q.z-b.z)<.064)){b.x+=.075;if(b.x>.5){b.z-=.08;b.x=-.5}}}
-function strike(p){if(pots===15)return;let b=balls[0];rolling=true;b.u=sin(cueAngle)*(.38+p*4.4);b.v=-cos(cueAngle)*(.38+p*4.4);strokes++;beep(750,.065);buzz()}
+function strike(p){if(pots===15)return;cpu.before=pots;cpu.scratch=false;let b=balls[0];rolling=true;b.u=sin(cueAngle)*(.38+p*4.4);b.v=-cos(cueAngle)*(.38+p*4.4);strokes++;beep(750,.065);buzz()}
 function poolStep(dt){
 let moving=false;
 for(let i=0;i<16;i++){let b=balls[i];if(b.out)continue;
  b.x+=b.u*dt;b.z+=b.v*dt;
- if(hypot(.638-abs(b.x),min(abs(b.z),1.267-abs(b.z)))<.084){b.out=true;b.u=b.v=0;if(i){pots++;say(pots===15?'Table cleared!':'Ball pocketed');beep(870)}else say('Scratch • Cue ball resets');continue}
- for(let [a,v,l] of [['x','u',.607],['z','v',1.239]])if(abs(b[a])>l){b[a]=Math.sign(b[a])*l;b[v]*=-.83}
+ if(cushion(b)){cpu.fall??=[];cpu.fall.push({p:[9+b.x,.788,13+b.z],c:b.c,t:0});b.out=true;b.u=b.v=0;if(i){pots++;say('Sunk '+i);beep(870)}else{cpu.scratch=true;say('Scratch • Cue resets')}continue}
  for(let j=i+1;j<16;j++){let c=balls[j];if(c.out)continue;let x=c.x-b.x,z=c.z-b.z,d=hypot(x,z)||.0001;if(d>=.0572)continue;x/=d;z/=d;let k=(.0572-d)/2;
  b.x-=k*x;b.z-=k*z;c.x+=k*x;c.z+=k*z;let s=((b.u-c.u)*x+(b.v-c.v)*z)*.974;
  if(s>0){b.u-=s*x;b.v-=s*z;c.u+=s*x;c.v+=s*z;if(s>.27)beep(880,.046,.021)}}
@@ -1018,25 +1331,27 @@ function bench(dt){let old=lift;
  if(ready&&lift>.93){ready=false;reps++;completeAttempt(1);beep(485);buzz();if(reps%10===0)say('Set complete!')}if(!ready&&lift<.12)ready=true}
 
 function ringMark(o,r,c){for(let j=0;j<16;j++){let p=i=>add(o,[r*cos(i*T/16),r*sin(i*T/16),0]);quad(p(j),p(j+1),add(o,sub(p(j+1),o),.85),add(o,sub(p(j),o),.85),c)}}
-function dart(a){let b=add(a,Z,-.158);rod(a,b,.008,silver,6,.014);box(...b,.056,.006,.056,orange);box(...b,.006,.056,.056,orange)}
+function dart(a){let b=add(a,mode===5&&flight&&a===flight.o?unit(flight.v):Z,-.158);rod(a,b,.008,silver,6,.014);box(...b,.056,.006,.056,orange);box(...b,.006,.056,.056,orange)}
 function paddle(x,y,z,c,k){rod([x,y,z],[x,y,z+.026*k],.115*k,0xf8d79f,20);rod([x,y,z+.026*k],[x,y,z+.03*k],.11*k,c,20);rod([x,y,z],[x,y,z-.003*k],.11*k,black,20);rod([x,y-.075*k,z],[x+.06*k,y-.24*k,z],.025*k,0xc08349)}
 function props(){
  dynamic=[];bufN=0;
  avatar();
  batch('bar0',()=>barbell(-18,1.22,.18),0,[0,.48*(seat?other?.lift||0:lift),0,1]);
- batch('bar1',()=>barbell(-18,1.22,-4.82),0,[0,.48*(seat?lift:other?.lift||0),0,1]);
+ batch('bar1',()=>barbell(-18,1.22,-4.82),0,[0,.48*(seat?lift:soloBot()&&mode===6?cpu.lift:other?.lift||0),0,1]);
  batch('balls',()=>{
  for(let i=0;i<16;i++){let b=balls[i];if(b.out)continue;
  disk(9+b.x+.004,.7592,13+b.z,.027,0x073f39,12);
  let start=data.length;ball([9+b.x,.788,13+b.z],.029,b.c,12);
  if(i>8)for(let j=start;j<data.length;j+=8)if(abs(data[j+1]-.788)>.016){let q=.71+(data[j+1]-.788)*9;data[j+3]=q;data[j+4]=q;data[j+5]=q}
  }},balls.map(b=>b.out?'x':b.x+','+b.z).join('/'));
+ if(mode===4&&cpu.fall)for(let f of cpu.fall)ball(add(f.p,up,-4.9*f.t*f.t),.028,f.c,10);
+ numberBalls();
  if(mode===4&&!rolling&&pots<15&&(!paired||linked())){
  let b=balls[0],o=[9+b.x,.79,13+b.z],angle=linked()&&match.turn!==seat?remoteAim:cueAngle,v=[sin(angle),0,-cos(angle)];
  rod(add(o,v,-.06-charge*.25),add(o,v,-1.25-charge*.25),.008,0xd6a96a,8,.023);
  for(let i=1;i<=44;i++){let p=add(o,v,i*.07);if(abs(p[0]-9)>.62||abs(p[2]-13)>1.25)break;
  if(balls.slice(1).some(q=>!q.out&&hypot(p[0]-9-q.x,p[2]-13-q.z)<.058))break;ball(p,.009,ice,4)}}
- if(motionTable()){drawTablePlay()}else if(mode===3||mode===7){
+ if(mode===7&&session&&(!paired||other?.motion||round.pos)){drawPick()}else if(motionTable()){drawTablePlay()}else if(mode===3||mode===7){
  let r=round,b=mode===7,x=b?12:16,z=b?-3:12,k=b?3.9:1,l=b?6.17:1.2,y=b?1.03:1.08;
  paddle(x+r.dx,y,z+l,orange,b?2:1);paddle(x+r.bx,y,z-l,blue,b?2:1);
  if(r.going){let t=cl(r.t),f=t<.73?t/.73:(t-.73)/.27,ht=(t<.73?1-f:f)*(b?.99:.32)+4*f*(1-f)*(t<.73?b?1.36:.36:b?.13:.06);
@@ -1045,10 +1360,21 @@ function props(){
  }else{batch('rest',()=>{paddle(15.72,.89,12.89,orange,1);ball([16.32,.8,12.92],.037,0xffed93)})}
  for(let a of darts)if(abs(a[0]-4.8)<.74&&abs(a[1]-1.73)<.8)dart(a)
  if(mode===1){
- if(flight){ball(flight.o,.12,0xe96d26,14,true);disk(flight.o[0],.015,flight.o[2],.11,0x77563e,18)}
+ if(soloBot()){
+ robot(-1.75,rim-Math.sign(rim)*4.25,[-1.9,1.98,rim-Math.sign(rim)*4]);
+ if(cpu.throw){let a=cpu.throw;ball(add(add(a.p,a.v,a.t),up,-4.905*a.t*a.t),.12,blue,12)}
+ }
+ if(drib){ball(drib.p,.12,orange,14,true);disk(drib.p[0],.016,drib.p[2],.11,0x87573e,12)}
+ else if(flight){ball(flight.o,.12,0xe96d26,14,true);disk(flight.o[0],.015,flight.o[2],.11,0x77563e,18)}
  else if(session){if(tool)drawTool(tool,1,orange)}else{let p=hand||add(add(add(cameraP,forward,.64),vertical,-.235),right,.28);
  ball(p,.119,0xed722a,18,true);let a=shotAim();a[2]-=.3*Math.sign(rim);ringMark(a,.09,hypot(a[0]+4,a[1]-3.05)<.31?0xadff58:ice)}}
  if(mode===2){
+ if(soloBot()&&cpu.drive){
+ let q=cpu.drive,t=cl((time-q.t)/2.4);
+ if(t<1){let pos=u=>[q.start+(q.x-q.start)*u,.12+u*(1-u)*q.d*.54,-20-q.d*u],p=pos(t);
+ ball(p,.085+t*q.d*.004,0x7aeaff,8);
+ rod(pos(max(0,t-.065)),p,.025+t*q.d*.0015,0x55cdff,5)}
+ }
  if(flight)ball(flight.o,max(.055,carry*.0035),W,10);
  else if(session){
  let b=targetBall();ball(b,.047,W,12);rod([bay,.03,-20],b,.012,ice);
@@ -1061,16 +1387,19 @@ function props(){
  let a=cl(atan2(ray[0],-ray[2]),-.7,.7);for(let i=1;i<26;i++)ball(add(b,[sin(a),0,-cos(a)],i*.65),.022+i*.003,ice,4)}
  let step=Math.ceil(trail.length/(tier?42:20));for(let i=0;i<trail.length-1;i+=step){let a=trail[i],b=trail[min(trail.length-1,i+step)],r=.012+.002*i;for(let axis of [up,X])quad(add(a,axis,r),add(b,axis,r),add(b,axis,-r),add(a,axis,-r),0xffd65c)}
  }
- if(mode===5){if(flight)dart(flight.o);else{let p=plane(20.3);if(abs(p[0]-4.8)<1&&abs(p[1]-1.73)<1.4)ringMark(p,.02,0x83efff)}}
- if(session){for(let o of [hand,left])if(o){ball(o,.044,navy);rod(o,add(o,up,-.095),.025,blue)}}
+ if(mode===5){if(soloBot()&&cpu.dart&&abs(cpu.dart[0]-4.8)<.68&&abs(cpu.dart[1]-1.73)<.74){let t=cl((time-cpu.dartAt)/.39),a=add(add([5.38,1.66,18.22],sub(cpu.dart,[5.38,1.66,18.22]),t),up,.745*t*(1-t)),b=add(a,Z,-.158);rod(a,b,.008,blue);box(...b,.052,.014,.046,blue)}
+ if(flight)dart(flight.o);else if(session){if(tool)dart(tool.end)}else{let p=plane(20.3);if(abs(p[0]-4.8)<1&&abs(p[1]-1.73)<1.4)ringMark(p,.02,0x83efff)}}
+ if(session&&mode===1){for(let k in palms)glove(palms[k],k)}else if(session){for(let o of [hand,left])if(o){ball(o,.044,navy);rod(o,add(o,up,-.095),.025,blue)}}
  flush();
  if(session)hud()
 }
 const hudCanvas=paint(1024,256,()=>{});
 function hud(){
  let lines=menu?['STATIONS    /    '+(selected+1)+' of 8',spots[selected][0],'A next    •    Trigger select    •    B close']:[status(),ttl>0&&!(linked()&&match.end)?info:guide(),paired?'B stations   •   X leave   •   '+roomLabel():mode?'B stations   •   X leave'+([3,7,4,5,6].includes(mode)?'   •   A '+([3,7].includes(mode)?'difficulty':'reset'):''):'B stations    •    Trigger near equipment'];
+ if(!menu&&!paired&&mode)lines[2]='B stations • X exit • '+(mode===2?'A club • stick click bot':'A difficulty');
  if(jointMode){let which=dominant==='left'?'Right':'Left';lines[2]=which+' pinch '+(menu?'next':'stations')+' • '+dominant+' pinch select'}
- else if(vrSport()&&!menu)lines[2]=(dominant==='right'?'Right':'Left')+' • Y swap hand • B stations'+(!paired&&mode===3?' • A difficulty':' • X leave');
+ if(jointMode&&!menu&&mode===1)lines[2]='Pinch to gather • Pinch both for stations';
+ else if(!jointMode&&vrSport()&&!menu)lines[2]='Y swap • B stations • '+(mode===2?'A club • stick click bot':paired?'X exit':'A bot • X exit');
  let id=lines.join('/')+Math.round(charge*40)+held;if(id!==lastUI){lastUI=id;let a=hudCanvas.getContext('2d'),w=1024,h=256;
  a.fillStyle='#0b1f37';a.fillRect(0,0,w,h);a.textAlign='center';
  lines.forEach((s,i)=>{a.fillStyle=i===1?'white':'#9edfff';a.font='bold '+(i===1&&menu?66:i===2?32:41)+'px Arial';a.fillText(s,512,56+i*76,974)});
@@ -1083,7 +1412,7 @@ function htmlUI(){
  if(!mode){put('loc',near?spots[near][0]:'Free roam');show('play',near);if(near)put('play',(touch?'Play ':'E  ·  Play ')+spots[near][0])}else{show('play',false);put('stats',status())}
  let note=ttl>0?info:mobileJoinHint();
  show('msg',!!note);if(note)put('msg',note);show('power',held&&mode!==6);show('zone',mode===1);$('bar').style.width=(charge*100)+'%';
- put('level',mode===3||mode===7?levels[level]+' bot':mode===4?'Re-rack':'Reset');
+ put('level',botOn||[3,7].includes(mode)?levels[level]+' bot':'Practice');put('club',clubName());
  let v=mode?guide():touch?'Left pad to walk   ·   Drag to look':'<span><kbd>W A S D</kbd> Move</span><span><kbd>Drag</kbd> Look</span><span><kbd>Shift</kbd> Run</span><span><kbd>M</kbd> Stations</span>';
  if($('controls').dataset.v!==v){$('controls').dataset.v=v;$('controls').innerHTML=v}
 }
@@ -1091,14 +1420,16 @@ function walk(dt){if(menu||!room.hidden)return;
  let a=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy[0],b=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy[1];
  if(!session){if(mode<2){yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*1.8;pitch=cl(pitch+((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*dt*1.2,-1.3,1.3)}
  if(mode===4&&!rolling&&(!linked()||match.turn===seat))cueAngle+=dt*(a*1.6+((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*.27)}
- if(mode<2){let speed=(session?2.55:keys.ShiftLeft?7:3.8)*dt/max(1,hypot(a,b)),u=session&&look?atan2(look[0],-look[2]):yaw;
+ if(mode<2||session&&mode===7){let speed=(session?2.55:keys.ShiftLeft?7:3.8)*dt/max(1,hypot(a,b)),u=session&&look?atan2(look[0],-look[2]):yaw;
  move((a*cos(u)+b*sin(u))*speed,(a*sin(u)-b*cos(u))*speed)}
- if(!mode)near=nearby();if(mode===1&&abs(pz)>1)rim=pz>0?12.75:-12.75}
+ if(session&&mode===7){px=cl(px,7.6,16.5);pz=seat?cl(pz,-12.1,-3.31):cl(pz,-2.69,6.1)}
+ if(!mode)near=nearby();if(mode===1&&!flight&&abs(pz)>1)rim=pz>0?12.75:-12.75}
 function update(dt){if(!menu||paired){
  time+=dt;ttl-=dt;if(held)charge=mode===1?1-abs(1-(time-chargeStart)*.96%2):min(1,charge+dt*.76);
- for(let i=0;i<Math.ceil(dt*240);i++){let s=dt/Math.ceil(dt*240);if(flight)stepBall(s);if(mode===4&&rolling&&(!paired||!seat))poolStep(s)}
- if(motionTable()){if(!paired||linked()&&!match.end)tableRally(dt)}else if(mode===3||mode===7){if(!paired)rally(dt);else if(linked()&&!match.end)duelRally(dt)}
- if(mode===6&&(!paired||linked()&&!match.end))bench(dt)
+ for(let i=0;i<Math.ceil(dt*240);i++){let s=dt/Math.ceil(dt*240);if(drib)bounceStep(s);if(flight)stepBall(s);if(mode===4&&rolling&&(!paired||!seat))poolStep(s)}
+ if(mode===7&&session&&(!paired||other?.motion||round.pos)){if(!paired||linked()&&!match.end)pickStep(dt)}else if(motionTable()){if(!paired||linked()&&!match.end)tableRally(dt)}else if(mode===3||mode===7){if(!paired)rally(dt);else if(linked()&&!match.end)duelRally(dt)}
+ if(mode===6&&!cpu.end&&(!paired||linked()&&!match.end))bench(dt);
+ challenge(dt);if(cpu.fall)cpu.fall=cpu.fall.filter(f=>(f.t+=dt)<.15)
  }
  netStep(dt);props();if(!session)htmlUI()}
 let last=0,chargeStart=0;
@@ -1126,10 +1457,10 @@ $('action').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);down()};$(
 let pad=$('touch');pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)};pad.onpointermove=e=>{if(!pad.hasPointerCapture(e.pointerId))return;let b=pad.getBoundingClientRect();joy=[cl((e.clientX-b.left-48)/37,-1,1),cl((e.clientY-b.top-48)/37,-1,1)];pad.firstElementChild.style.transform='translate('+joy[0]*26+'px,'+joy[1]*26+'px)'};pad.onpointerup=pad.onpointercancel=()=>{joy=[0,0];pad.firstElementChild.style.transform='none'}
 onkeydown=e=>{if(session||e.repeat)return;
  if(!room.hidden){if(e.code==='Escape')roomOpen(false);if(e.code==='Enter'&&e.target===codeInput&&!peer)openRoom(true);return}keys[e.code]=true;if(e.code==='Escape'){if(menu)toggle();else if(mode)leave();return}if(e.code==='KeyM'){toggle();return}if(menu)return;if(e.code==='KeyE'&&!mode&&near)enter(near,true);
- if(e.code==='Space'){e.preventDefault();down()}if(e.code==='KeyQ')option();if(/^Digit[0-7]$/.test(e.code))enter(+e.code.slice(-1))}
+ if(e.code==='Space'){e.preventDefault();down()}if(e.code==='KeyQ')option();if(e.code==='KeyR')difficulty();if(/^Digit[0-7]$/.test(e.code))enter(+e.code.slice(-1))}
 onkeyup=e=>{keys[e.code]=false;if(e.code==='Space')release()};onblur=()=>{keys={};held=false;drag=null;joy=[0,0]}
 function leave(){let x=px,z=pz,a=yaw,o=origin;enter(0);px=x;pz=z;yaw=a;origin=o;pitch=0}
-$('map').onclick=toggle;$('close').onclick=toggle;$('play').onclick=()=>enter(near,true);$('leave').onclick=leave;$('level').onclick=option;
+$('map').onclick=toggle;$('close').onclick=toggle;$('play').onclick=()=>enter(near,true);$('leave').onclick=leave;$('level').onclick=difficulty;$('club').onclick=()=>cycleClub();
 spots.forEach(([s],i)=>{let b=document.createElement('button');b.innerHTML='<b>0'+i+'</b>'+s;b.onclick=()=>enter(i);$('spots').appendChild(b)})
 
 let inputs={},origin=[0,0,0];
@@ -1145,19 +1476,20 @@ function xr(t,frame){
  sources[k]=input;tracked[k]=trackedPose;inputs[k]=input.gamepad;poses[k]=frame.getPose(input.targetRaySpace,ref)?.transform.matrix;if(k===(vrSport()?dominant:'right'))activeHand=input}
  let a=inputs.left?.axes,b=inputs.right?.axes,dead=v=>abs(v||0)<.18?0:v,stick=dead(b?.[2]);
  joy=[dead(a?.[2]),dead(a?.[3])];if(!menu&&mode===4&&!rolling&&(!linked()||match.turn===seat))cueAngle+=stick*dt*(held?.36:2.1);
- else if(!menu&&(!mode||mode===1)&&abs(stick)>.72&&!snap){yaw+=Math.sign(stick)*PI/6;clearStroke()}
- snap=abs(stick)>.48;look=mul(rotate(v3(m,8)),-1);walk(dt);head=cameraP=position(m);right=rotate(v3(m,0));vertical=rotate(v3(m,4));forward=look;
+ else if(!menu&&(!mode||mode===1||mode===7)&&abs(stick)>.72&&!snap){yaw+=Math.sign(stick)*PI/6;clearStroke()}
+ if(mode===2&&!menu&&!snap&&abs(stick)>.72)cycleClub(Math.sign(stick));snap=abs(stick)>.48;look=mul(rotate(v3(m,8)),-1);walk(dt);head=cameraP=position(m);right=rotate(v3(m,0));vertical=rotate(v3(m,4));forward=look;
  hand=poses.right?position(poses.right):null;left=poses.left?position(poses.left):null;ray=poses.right?mul(rotate(v3(poses.right,8)),-1):look;
  if(vrSport()){
  if(tracked.right)hand=add([px,0,pz],rotate(sub(tracked.right.p,origin)));
  if(tracked.left)left=add([px,0,pz],rotate(sub(tracked.left.p,origin)))}
  function input(name,k,i,fn,end){let v=!sources[k]?.hand&&!!inputs[k]?.buttons[i]?.pressed;if(v&&!vrButtons[name])fn();if(!v&&vrButtons[name])end?.();vrButtons[name]=v}
- input('B','right',5,toggle);input('X','left',4,()=>{if(menu)toggle();else if(mode)leave()});
+ input('bot','right',3,()=>{if(!menu&&mode===2)difficulty()});input('B','right',5,toggle);input('X','left',4,()=>{if(menu)toggle();else if(mode)leave()});
  input('A','right',4,()=>{if(menu)selected=(selected+1)%8;else option()});
  input('Y','left',5,()=>{if(menu)selected=(selected+7)%8;else if(vrSport())switchSide();else toggle()});
  handGestures(sources,tracked);
  input('fire','right',0,down,release);
- sampleMotion(t,tracked[dominant]);
+ if(mode===1&&!menu)handsFrame(tracked,t);
+ sampleMotion(t,tracked[mode===1&&owner?owner:dominant]);
  update(dt);
  G.bindFramebuffer(G.FRAMEBUFFER,layer.framebuffer);G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT);
  let rig=view(sub([px,0,pz],rotate(origin)),rotate(X),up,rotate(Z));
